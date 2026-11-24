@@ -1,6 +1,6 @@
 """One-command pipeline:  Isaac Sim (as the real world) + scanning brain -> TRELLIS -> metric CAD -> video.
 
-  .venv/bin/python scripts/run.py --scene configs/scenes/multi_baseball.json --scan configs/scans/multi_baseball_yoloe.json --out ../runs/baseball
+  .venv/bin/python scripts/run.py --scene configs/scenes/multi_baseball.json --scan configs/scans/multi_baseball.json --out ../runs/baseball
 
 Stages (each in its own process / Python env):
   sim      Isaac Sim python.sh  sim/sim_server.py      robot + camera driver, films everything
@@ -46,7 +46,7 @@ def stage(name, cmd, log, **kw):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", type=Path, default=HERE / "configs/scenes/multi_baseball.json")
-    ap.add_argument("--scan", type=Path, default=HERE / "configs/scans/multi_baseball_yoloe.json")
+    ap.add_argument("--scan", type=Path, default=HERE / "configs/scans/multi_baseball.json")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--port", type=int, default=6200)
     ap.add_argument("--calibration", type=Path, default=None, help="reuse calib/calibration.json from a previous run")

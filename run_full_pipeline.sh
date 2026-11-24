@@ -29,7 +29,7 @@ P_PY=${P_PY/#\~/$HOME}
 RUN=${RUN:-runs/baseball}
 OBJ=${OBJ:-baseball_scan}
 SCENE=${SCENE:-scan2cad/configs/scenes/multi_baseball.json}
-SCAN=${SCAN:-scan2cad/configs/scans/multi_baseball_yoloe.json}
+SCAN=${SCAN:-scan2cad/configs/scans/multi_baseball.json}   # SAM3；multi_baseball_yoloe.json = YOLOE-26 + SAM2.1
 CALIB=${CALIB:-}
 NO_VIDEO=${NO_VIDEO:-0}            # 1 = 跳過 process.mp4 和第 4 步（影片只給人看，夾取用不到）
 DATA=${DATA:-.}                    # objects/、contact_regions/ 放哪（grasp/*.py 讀 THREE_CLAW_DATA）

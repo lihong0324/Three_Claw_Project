@@ -14,7 +14,7 @@
 
 | 步驟 | 細節 | 程式 |
 |---|---|---|
-| 1 掃描 | AprilTag 標定相機 → 偵測物體（YOLOE + SAM2.1）→ 從 4 個角度拍照、算出物體外殼 → TRELLIS 用這 4 張照片生成 3D 模型 → 對齊到外殼，得到真實尺寸的 CAD | `scan2cad/` |
+| 1 掃描 | AprilTag 標定相機 → 用文字找出物體（SAM3）→ 從 4 個角度拍照、算出物體外殼 → TRELLIS 用這 4 張照片生成 3D 模型 → 對齊到外殼，得到真實尺寸的 CAD | `scan2cad/` |
 | 2 接觸點 | CAD 取樣成 2048 個點 → 生成 5 組候選，每組最多 3 個接觸區域 | `three_finger_grasp/`、`grasp/prepare_contacts.py` |
 | 3 夾取 | 依序檢查 5 組候選，用第一組「手指放得到、手臂也到得了」的，在同一個模擬世界裡夾起來 | `grasp/scan2cad_grasp.py` |
 | 4 影片 | 掃描影片 + 點雲和接觸點畫面 + 夾取錄影 | `grasp/scan2cad_grasp_video.py` |
@@ -40,14 +40,15 @@
 把權重放到下面這些位置。GitHub 版沒有附權重。
 
 ```
-scan2cad/weights/yoloe-26l-seg.pt
-scan2cad/weights/sam2.1_b.pt
-scan2cad/weights/mobileclip2_b.ts
-scan2cad/weights/sam3.pt                        （換其他物品時才會用到；預設的棒球用 YOLOE）
+scan2cad/weights/sam3.pt                        偵測物體（從 Hugging Face 申請下載）
 three_finger_grasp/assets/checkpoints/contact_prior_k3.pkl
 three_finger_grasp/assets/checkpoints/pointnet2_ssg_wo_normals.pth
 three_finger_grasp/assets/memory_banks/memory_bank_train.pt
 ```
+
+拿不到 SAM3 的話，棒球可以改用 YOLOE 偵測：準備 `scan2cad/weights/` 底下的
+`yoloe-26l-seg.pt`、`sam2.1_b.pt`、`mobileclip2_b.ts`，執行時加上
+`SCAN=scan2cad/configs/scans/multi_baseball_yoloe.json`。
 
 **3. 路徑設定**
 
@@ -76,7 +77,7 @@ python scan2cad/scripts/fetch_assets.py
 在專案資料夾裡執行：
 
 ```bash
-./run_full_pipeline.sh                          # 夾棒球，約 6 分鐘 → runs/baseball/full_pipeline.mp4
+./run_full_pipeline.sh                          # 夾棒球，約 5.5 分鐘 → runs/baseball/full_pipeline.mp4
 ```
 
 常用選項（寫在指令前面，`--from` 寫在後面）：
@@ -125,10 +126,11 @@ cookie_box 的設定檔名稱不一樣：場景用 `full8_cookie_box.json`，掃
 
 ## 實測（棒球）
 
-| | 時間 | 結果 |
-|---|---|---|
-| 完整（含標定） | 354 秒 | 抬起 14.5 cm |
-| 沿用標定 | 266 秒 | 抬起 14.6 cm |
+| | 時間 | 輪廓 IoU | 結果 |
+|---|---|---|---|
+| 預設（SAM3，含標定） | 323 秒 | 0.980 | 抬起 14.4 cm |
+| YOLOE，含標定 | 354 秒 | 0.981 | 抬起 14.5 cm |
+| YOLOE，沿用標定 | 266 秒 | 0.981 | 抬起 14.6 cm |
 
 ## 常見問題
 
