@@ -1,0 +1,99 @@
+{
+    "diffusion_config": {
+        "T": 1000,
+        "beta_0": 0.0001,
+        "beta_T": 0.02,
+        "device": "auto"
+    },
+    "pointnet_config": {
+        "model_name": "pointnet",
+        "in_fea_dim": 1,
+        "partial_in_fea_dim": 1,
+        "out_dim": 1,
+        "include_t": true,
+        "t_dim": 128,
+        "model.use_xyz": true,
+        "attach_position_to_input_feature": true,
+        "include_abs_coordinate": true,
+        "include_center_coordinate": true,
+        "record_neighbor_stats": false,
+        "bn_first": false,
+        "bias": true,
+        "res_connect": true,
+        "map_type" : "cross_attention",
+        "condition_loss" : false,
+
+        "include_class_condition": false,
+        "num_class": 1,
+        "class_condition_dim": 128,
+        "gamma": 0.5,
+
+        "bn": true,
+
+        "include_language_feature": false,
+        "language_feature_dim": 768,
+
+        "include_local_feature": true,
+        "include_global_feature": false,
+        "global_feature_remove_last_activation": false,
+        "pnet_global_feature_architecture": "[[3, 128, 256], [512, 1024]]",
+
+        "use_retrieval_condition": true,
+        "retrieval_condition": {
+            "memory_bank_path": "assets/memory_banks/memory_bank_train.pt",
+            "pointnet_weights_path": "assets/checkpoints/pointnet2_ssg_wo_normals.pth",
+            "k": 3,
+            "lambda_geo": 1.0,
+            "lambda_task": 0.0,
+            "use_clip_text": false,
+            "score_temperature": 1.0
+        },
+
+        "attention_setting": {
+            "noise2cond": true,
+            "cond2noise": true,
+            "use_attention_module": true,
+            "attention_bn": true,
+            "transform_grouped_feat_out": true,
+            "last_activation": true,
+            "add_attention_to_FeatureMapper_module": true
+        },
+        "architecture": {
+            "npoint": "[1024, 256, 64, 16]",
+            "radius": "[0.1, 0.2, 0.4, 0.8]",
+            "neighbor_definition": "radius",
+            "nsample": "[32, 32, 32, 32]",
+            "feature_dim": "[32, 64, 128, 256, 512]",
+            "mlp_depth": 3,
+            "decoder_feature_dim": "[128, 128, 256, 256, 512]",
+            "include_grouper": false,
+            "decoder_mlp_depth": 2,
+            "use_knn_FP": true,
+            "K": 8
+        },
+        "condition_net_architecture": {
+            "npoint": "[1024, 256, 64, 16]",
+            "radius": "[0.1, 0.2, 0.4, 0.8]",
+            "neighbor_definition": "radius",
+            "nsample": "[32, 32, 32, 32]",
+            "feature_dim": "[32, 32, 64, 64, 128]",
+            "mlp_depth": 3,
+            "decoder_feature_dim": "[32, 32, 64, 64, 128]",
+            "include_grouper": false,
+            "decoder_mlp_depth": 2,
+            "use_knn_FP": true,
+            "K": 8
+        },
+        "feature_mapper_architecture": {
+            "neighbor_definition": "radius",
+            "encoder_feature_map_dim": "[32, 32, 64, 64]",
+            "encoder_mlp_depth": 2,
+            "encoder_radius": "[0.1, 0.2, 0.4, 0.8]",
+            "encoder_nsample": "[32, 32, 32, 32]",
+            "decoder_feature_map_dim": "[32, 32, 64, 64, 128]",
+            "decoder_mlp_depth": 2,
+            "decoder_radius": "[0.1, 0.2, 0.4, 0.8, 1.6]",
+            "decoder_nsample": "[32, 32, 32, 32, 32]"
+        }
+    }
+}

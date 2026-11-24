@@ -1,0 +1,23 @@
+{
+ "_comment": "Finger joint targets (rad) for the FR3 three-finger hand; from Three_jaw_clamp python/fr3_setup.py OPEN/CLOSE (deg)",
+ "open": {
+  "A_1_Joint": -0.785398,
+  "B_1_Joint": 0.785398,
+  "A_2_Joint": -0.785398,
+  "B_2_Joint": -0.785398,
+  "C_2_Joint": -0.785398,
+  "A_3_Joint": 0.785398,
+  "B_3_Joint": 0.785398,
+  "C_3_Joint": 0.785398
+ },
+ "closed": {
+  "A_1_Joint": -0.785398,
+  "B_1_Joint": 0.785398,
+  "A_2_Joint": 0.261799,
+  "B_2_Joint": 0.261799,
+  "C_2_Joint": 0.222529,
+  "A_3_Joint": 0.523599,
+  "B_3_Joint": 0.523599,
+  "C_3_Joint": 0.523599
+ }
+}

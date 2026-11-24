@@ -1,0 +1,3 @@
+# Install CUDA-enabled PyTorch and a matching PyTorch3D build first.
+-e .
+pytest

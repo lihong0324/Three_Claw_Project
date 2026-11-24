@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "three-finger-grasp"
+version = "0.1.0"
+description = "Contact-map and contact-region front end for a future three-finger gripper planner"
+requires-python = ">=3.10"
+dependencies = [
+    "einops",
+    "numpy",
+    "plotly",
+    "scikit-learn",
+    "scipy",
+    "tqdm",
+    "trimesh",
+]
+
+[tool.setuptools.packages.find]
+where = ["src", "third_party"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "third_party"]
+testpaths = ["tests"]

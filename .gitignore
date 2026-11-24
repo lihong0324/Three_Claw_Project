@@ -1,0 +1,21 @@
+# 執行產生的資料
+runs/
+objects/
+contact_regions/
+scan2cad/.asset_cache/
+scan2cad/weights/runs/
+scan2cad/weights/.cache/
+# 本機路徑
+scan2cad/.env
+# 大檔（模型權重、機器人資產）另外傳，見 README / three_finger_grasp/ASSET_MANIFEST.md
+scan2cad/weights/*.pt
+scan2cad/weights/*.ts
+three_finger_grasp/assets/**/*.pt
+three_finger_grasp/assets/**/*.pth
+three_finger_grasp/assets/**/*.pkl
+__pycache__/
+*.egg-info/
+test/
+# 別人的專案（另外 clone 的 Alice921029/FR3_pipeline）、編輯器設定
+FR3_pipeline/
+.vscode/
