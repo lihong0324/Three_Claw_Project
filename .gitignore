@@ -1,7 +1,8 @@
 # 執行產生的資料
 runs/
 objects/
-contact_regions/
+# 只忽略根目錄的輸出；three_finger_grasp/src/contact_regions/ 是程式碼
+/contact_regions/
 scan2cad/.asset_cache/
 scan2cad/weights/runs/
 scan2cad/weights/.cache/
