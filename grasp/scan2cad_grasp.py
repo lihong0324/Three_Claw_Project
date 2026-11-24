@@ -245,36 +245,49 @@ def cart_durations(ps, p0, speed):
     return out
 
 
-def plan_figure(sel, path, size=720):
-    """接觸點雲（顏色 = 區域，灰 = 不屬於任何區域）+ 三指接觸點與接近方向，給影片疊圖（斜上方正交投影）"""
+PAL = [(31, 119, 180), (255, 127, 14), (44, 160, 44), (148, 103, 189), (140, 86, 75)]   # 區域顏色 (RGB)
+
+
+def cloud_image(P, rid, size=430, contacts=None, approach=None, center=None, yaw=-60.0):
+    """點雲斜上方正交投影（顏色 = 區域），回傳 RGB；有 contacts 就畫三指接觸點、有 approach 就畫接近方向
+    （plan.png 和 full_pipeline.mp4 的點雲卡片共用）"""
     import cv2
-    cl, p = sel["cloud"], sel["plan"]
-    P, rid = cl["points"], cl["region_ids"]
-    az, el = np.radians(-60.0), np.radians(30.0)
+    az, el = np.radians(yaw), np.radians(30.0)
     Rz = np.array([[np.cos(az), -np.sin(az), 0], [np.sin(az), np.cos(az), 0], [0, 0, 1]])
     Rx = np.array([[1, 0, 0], [0, np.cos(el), -np.sin(el)], [0, np.sin(el), np.cos(el)]])
     m = (P.min(0) + P.max(0)) / 2
-    f = size * 0.36 / np.linalg.norm(P - m, axis=1).max()
+    f = size * 0.38 / np.linalg.norm(P - m, axis=1).max()
 
     def proj(X):
         Q = (np.atleast_2d(X) - m) @ Rz.T @ Rx.T
         return np.c_[size / 2 + Q[:, 0] * f, size / 2 - Q[:, 2] * f].astype(int), Q[:, 1]
 
-    img = np.full((size, size, 3), 255, np.uint8)
-    pal = [(31, 119, 180), (255, 127, 14), (44, 160, 44), (148, 103, 189), (140, 86, 75)]
+    img = np.full((size, size, 3), 250, np.uint8)
     uv, depth = proj(P)
+    r = max(2, size // 180)
     for i in np.argsort(-depth):
-        col = (190, 190, 190) if rid[i] < 0 else pal[rid[i] % len(pal)]
-        cv2.circle(img, tuple(uv[i]), 4 if rid[i] >= 0 else 3, col[::-1], -1, cv2.LINE_AA)
-    ctr, a = np.asarray(p["center"]), np.asarray(p["approach"])
-    (u0, u1), _ = proj(np.stack([ctr - a * 0.075, ctr - a * 0.02]))
-    cv2.arrowedLine(img, tuple(u0), tuple(u1), (0, 0, 0), 4, cv2.LINE_AA, tipLength=0.25)
+        col = (185, 185, 185) if rid is None or rid[i] < 0 else PAL[rid[i] % len(PAL)]
+        cv2.circle(img, tuple(uv[i]), r + (1 if rid is not None and rid[i] >= 0 else 0), col, -1, cv2.LINE_AA)
+    if approach is not None:
+        (u0, u1), _ = proj(np.stack([center - approach * 0.075, center - approach * 0.02]))
+        cv2.arrowedLine(img, tuple(u0), tuple(u1), (0, 0, 0), 3, cv2.LINE_AA, tipLength=0.25)
     for name, col in zip("CAB", ((220, 40, 40), (30, 90, 220), (20, 150, 60))):
-        (u,), _ = proj(np.asarray(p["contacts"][name]))
-        cv2.circle(img, tuple(u), 13, col[::-1], -1, cv2.LINE_AA)
-        cv2.circle(img, tuple(u), 13, (0, 0, 0), 2, cv2.LINE_AA)
-        cv2.putText(img, name, (u[0] + 16, u[1] - 10), cv2.FONT_HERSHEY_SIMPLEX, 1.1, col[::-1], 3, cv2.LINE_AA)
-    cv2.imwrite(path, img)
+        if contacts and name in contacts:
+            (u,), _ = proj(np.asarray(contacts[name]))
+            cv2.circle(img, tuple(u), size // 40, col, -1, cv2.LINE_AA)
+            cv2.circle(img, tuple(u), size // 40, (0, 0, 0), 2, cv2.LINE_AA)
+            cv2.putText(img, name, (u[0] + size // 30, u[1] - size // 50), cv2.FONT_HERSHEY_SIMPLEX,
+                        size / 700, col, 2, cv2.LINE_AA)
+    return img
+
+
+def plan_figure(sel, path, size=720):
+    """接觸點雲（顏色 = 區域，灰 = 不屬於任何區域）+ 三指接觸點與接近方向，給影片疊圖"""
+    import cv2
+    cl, p = sel["cloud"], sel["plan"]
+    img = cloud_image(cl["points"], cl["region_ids"], size=size, contacts=p["contacts"],
+                      approach=np.asarray(p["approach"]), center=np.asarray(p["center"]))
+    cv2.imwrite(path, img[..., ::-1])
 
 
 def main():

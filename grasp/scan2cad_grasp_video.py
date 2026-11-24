@@ -24,39 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))                 # Three_Claw_Project
 DATA = os.path.abspath(os.path.expanduser(os.environ.get("THREE_CLAW_DATA", ROOT)))   # objects/、contact_regions/ 放哪（預設專案根目錄）
 FPS = 15
-PAL = [(31, 119, 180), (255, 127, 14), (44, 160, 44), (148, 103, 189), (140, 86, 75)]
 
-
-def cloud_image(P, rid, size=430, contacts=None, approach=None, center=None, yaw=-60.0):
-    """點雲斜上方正交投影（顏色 = 區域）；有 contacts 就畫三指接觸點"""
-    import cv2
-    az, el = np.radians(yaw), np.radians(30.0)
-    Rz = np.array([[np.cos(az), -np.sin(az), 0], [np.sin(az), np.cos(az), 0], [0, 0, 1]])
-    Rx = np.array([[1, 0, 0], [0, np.cos(el), -np.sin(el)], [0, np.sin(el), np.cos(el)]])
-    m = (P.min(0) + P.max(0)) / 2
-    f = size * 0.38 / np.linalg.norm(P - m, axis=1).max()
-
-    def proj(X):
-        Q = (np.atleast_2d(X) - m) @ Rz.T @ Rx.T
-        return np.c_[size / 2 + Q[:, 0] * f, size / 2 - Q[:, 2] * f].astype(int), Q[:, 1]
-
-    img = np.full((size, size, 3), 250, np.uint8)
-    uv, depth = proj(P)
-    r = max(2, size // 180)
-    for i in np.argsort(-depth):
-        col = (185, 185, 185) if rid is None or rid[i] < 0 else PAL[rid[i] % len(PAL)]
-        cv2.circle(img, tuple(uv[i]), r + (1 if rid is not None and rid[i] >= 0 else 0), col, -1, cv2.LINE_AA)
-    if approach is not None:
-        (u0, u1), _ = proj(np.stack([center - approach * 0.075, center - approach * 0.02]))
-        cv2.arrowedLine(img, tuple(u0), tuple(u1), (0, 0, 0), 3, cv2.LINE_AA, tipLength=0.25)
-    for name, col in zip("CAB", ((220, 40, 40), (30, 90, 220), (20, 150, 60))):
-        if contacts and name in contacts:
-            (u,), _ = proj(np.asarray(contacts[name]))
-            cv2.circle(img, tuple(u), size // 40, col, -1, cv2.LINE_AA)
-            cv2.circle(img, tuple(u), size // 40, (0, 0, 0), 2, cv2.LINE_AA)
-            cv2.putText(img, name, (u[0] + size // 30, u[1] - size // 50), cv2.FONT_HERSHEY_SIMPLEX,
-                        size / 700, col, 2, cv2.LINE_AA)
-    return img
+from scan2cad_grasp import cloud_image, load_planner  # noqa: E402  同一個資料夾
 
 
 def main():
@@ -78,8 +47,7 @@ def main():
     import video as V                                # scan2cad 的版面 / 字型 / Writer
     from PIL import Image
 
-    ns = {"__name__": "npz_grasp_planner", "__file__": os.path.join(HERE, "npz_grasp_planner.py")}
-    exec(compile(open(ns["__file__"], encoding="utf-8").read(), ns["__file__"], "exec"), ns)
+    ns = load_planner()
     info = json.load(open(os.path.join(DATA, "objects", args.name, "object.json"), encoding="utf-8"))
     res = json.load(open(os.path.join(gdir, "result.json"), encoding="utf-8"))
     cdir = os.path.join(DATA, "contact_regions", "multi_contact", args.name)
