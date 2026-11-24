@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "three-finger-grasp"
+name = "three-finger-touch-point"
 version = "0.1.0"
 description = "Contact-map and contact-region front end for a future three-finger gripper planner"
 requires-python = ">=3.10"
