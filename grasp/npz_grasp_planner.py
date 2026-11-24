@@ -95,6 +95,8 @@ FRICTION_MARGIN_DEG = 3.0         # 閉合方向至少要在摩擦錐內這麼�
 MIN_CONTACT_HEIGHT = 0.012        # 接觸點至少要在桌面上方這麼高 (m)
 TABLE_CLEARANCE = 0.004           # 手指、手掌最低點至少離桌面多高 (m)
 FINGER_DROP_MARGIN = 0.002        # 合爪時指尖還會再往下掉一點 (m)
+MAX_COM_Z_OFF = 0.06             # 三指接觸點的平均高度離重心高度最多多少 (m)：高的物體（cookie_box 22.6 cm）夾在頂端
+                                  #   一抬就繞著指尖轉、倒下；逼它夾低一點（從頂端夾不到就改從側面）
 PALM_CLEARANCE = 0.010            # 物體最前緣到手掌至少留多少 (m)，同 PALM_CLEARANCE
 MAX_PARALLEL_WIDTH = None         # 兩指對一指的夾取寬度上限 (m)；None = 不設上限，只受全開行程限制（stroke：指墊要在物體外緣外 OPEN_MARGIN）
 OPEN_MARGIN = 0.005               # 張開時指墊至少要在物體外緣外面這麼多 (m)
@@ -114,6 +116,8 @@ DEFAULT_GRIPPER = {
     "pad_depth": 0.0,             # 指墊接觸點在 TCP 前方多遠 (m)（沿接近方向；TCP 就定在指墊接觸點，
                                   #   預先合爪後量到 A/B 張開約 -5 mm、其他約 +3 mm，見 fr3_setup.py 的 TCP_OFFSET_FROM_HAND）
     "tip_extra": 0.006,           # 指尖最前緣比指墊接觸點再往前多少 (m)
+    "contact_back": 0.0,          # 接觸點從指尖往指根移多少 (m)：> 0 = 手再往前伸這麼多、用手指比較中間的地方夾
+                                  #   （規劃時 pad_depth 減掉、tip_extra 加上這個值；手掌、桌面、手指捲入檢查都跟著算）
     "palm_offset": 0.075,         # 手掌最前緣在 TCP 後方多遠 (m)
     "palm_radius": 0.055,         # 手掌（三爪底座）半徑 (m)
 }
@@ -222,6 +226,7 @@ CHECK_NAMES = {
     "palm_table": "手掌會撞桌",
     "balance": "三指閉合方向不夠對向（推不住物體）",
     "torque": "三指推力的作用線沒有交在一點（力偶臂太大，夾緊時物體會在指間轉掉）",
+    "com_z": "夾的高度離重心太遠（高的物體夾在頂端，一抬就繞著手指轉倒）",
     "squeeze": "接觸點在物體最寬處上方（指尖往下壓，夾緊時物體會被往下擠出去）",
     "com": "三指中心離重心太遠（重物抬起時會在指間轉、滑掉；max_com_off 有給才檢查）",
     "curl": "手指下降 / 捲進去時先撞到物體別處（根部指節先碰到，或指尖碰不到規劃的接觸點）",
@@ -573,6 +578,7 @@ def _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, mode, offset, thetas, grip
         "torque": arm <= TORQUE_MAX_ARM,
     }
     com_off = np.linalg.norm(contact.mean(axis=1)[:, :2] - ctx["com"][:2], axis=1) / max(ctx["size"], 1e-6)
+    checks["com_z"] = np.nan_to_num(np.abs(contact[:, :, 2].mean(axis=1) - ctx["com"][2]), nan=np.inf) <= MAX_COM_Z_OFF
     checks["com"] = (np.nan_to_num(com_off, nan=np.inf) <= max_com_off if max_com_off is not None
                      else np.ones(R, dtype=bool))
     ok = np.logical_and.reduce([checks[k] for k in (required or checks)])
@@ -609,6 +615,7 @@ def _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, mode, offset, thetas, grip
         out.update(center3=center3, contact=contact, normal=normal, D3=D3, NL3=NL3, lat=lat,
                    radius=radius, radius_c=radius_c, open_r=open_r, score_f=score_f, region=region, edge=edge,
                    fr_ang=fr_ang, width=width, tilt=tilt, n_regions=n_regions, torque_arm=arm,
+                   contact_back=float(g.get("contact_back", 0.0)),
                    clearance=center3[:, None, :] - D3 * radius_c[:, :, None] + NL3 * lat[:, :, None],
                    violations=[k for k, v in checks.items() if not v[0]])
     return out
@@ -874,7 +881,7 @@ def finger_curl(ctx, ev, a, row=0):
         shift = open_r[f] - M["open_r"]
         r = -(rel @ D3[f]) - shift
         y = rel @ NL3[f] - lat[f]
-        z = rel @ a + z_tcp
+        z = rel @ a + z_tcp - ev.get("contact_back", 0.0)   # 夾深一點 = 手再往前 contact_back
         near = (r > -0.04) & (r < 0.12) & (z > -0.07) & (z < 0.09) & (np.abs(y) < 0.03)
         r, y, z, Pn = r[near], y[near], z[near], P[near]
         p2 = np.minimum(100.0, p0[f] + CURL_SPEED[0] * k)
@@ -959,6 +966,9 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
         over = by_mode.get(m) or {}
         gm[m] = dict(g, **{k: v for k, v in over.items() if k != "lateral"})
         gm[m]["lateral"] = dict(g["lateral"], **over.get("lateral", {}))
+        cb = float(gm[m].get("contact_back", 0.0))
+        gm[m]["pad_depth"] = gm[m]["pad_depth"] - cb    # 接觸點在 TCP 後方 cb：TCP（指尖）再往前伸 cb
+        gm[m]["tip_extra"] = gm[m]["tip_extra"] + cb    # 指尖比接觸點多伸出 cb
     region_mode = mode in REGION_MODES
     required = DIRECT_REQUIRED_CHECKS if mode == "npz_region_raw" else None
     weights = WEIGHTS[mode] if isinstance(mode, str) else mode
