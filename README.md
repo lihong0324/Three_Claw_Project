@@ -1,172 +1,148 @@
 # Three_Claw_Project
 
-FR3 三爪手臂：**腕部相機掃描 → 公尺尺度 CAD → 接觸區域生成 → ADAPT 三指夾取**，全程在同一個 Isaac Sim 世界裡，
-最後合成一支完整影片 `full_pipeline.mp4`（1920×1080、15 fps）。
+在 Isaac Sim 裡，FR3 手臂（裝三指夾爪）會自己完成四件事：**掃描桌上的物體、建出 CAD、找出能夾的位置、把它夾起來**。
+最後輸出一支記錄整個過程的影片 `full_pipeline.mp4`。
 
-這個專案只收了產生 `fr3-scan2cad/runs/baseball_full/full_pipeline.mp4` 這條流程用到的程式，來源是三個專案：
+## 一共四步
 
-| 來源 | 在這裡 | 負責 |
+```
+1 掃描   手臂用腕部相機拍物體 → 算出物體的形狀和位置 → 生成 CAD
+2 接觸點 CAD → 點雲 → 模型生成「手指可以放哪裡」
+3 夾取   挑一組夾得到的手指位置 → 手臂移過去、合爪、抬起 15 cm
+4 影片   把前三步的畫面合成 full_pipeline.mp4
+```
+
+| 步驟 | 細節 | 程式 |
 |---|---|---|
-| `~/Desktop/fr3-scan2cad` | `scan2cad/` | 標定、偵測、visual hull、TRELLIS、對齊成 CAD、掃描影片 `process.mp4`；Isaac Sim 硬體替身（含夾取模式） |
-| `~/Desktop/Three_jaw_clamp/three_finger_grasp` | `three_finger_grasp/` | 點雲取樣 `convert_ply_to_npz.py`、接觸區域生成 `infer_contacts.py`（diffusion + retrieval） |
-| `~/Desktop/Three_jaw_clamp/python/point_cloud` | `grasp/` | CAD → 點雲 / 接觸點的串接、三指夾取規劃（ADAPT）、模擬器夾取、完整影片合成 |
-| `~/Desktop/Three_jaw_clamp/v2_frankaFR3_3Fingers.usdz` | `assets/robot/` | FR3 + 三爪夾爪的 USD |
+| 1 掃描 | AprilTag 標定相機 → 偵測物體（YOLOE + SAM2.1）→ 從 4 個角度拍照、算出物體外殼 → TRELLIS 用這 4 張照片生成 3D 模型 → 對齊到外殼，得到真實尺寸的 CAD | `scan2cad/` |
+| 2 接觸點 | CAD 取樣成 2048 個點 → 生成 5 組候選，每組最多 3 個接觸區域 | `three_finger_grasp/`、`grasp/prepare_contacts.py` |
+| 3 夾取 | 依序檢查 5 組候選，用第一組「手指放得到、手臂也到得了」的，在同一個模擬世界裡夾起來 | `grasp/scan2cad_grasp.py` |
+| 4 影片 | 掃描影片 + 點雲和接觸點畫面 + 夾取錄影 | `grasp/scan2cad_grasp_video.py` |
 
-## 流程
+手臂只能用自己拍到的照片和關節角度，不能讀模擬器裡物體的真實位置。
+真實位置只在最後拿來判斷有沒有夾起來。
 
-```
-scan2cad/scripts/run.py                         (Isaac Sim + scan2cad 環境 + TRELLIS 環境)
-  sim/sim_server.py      Isaac Sim 只當硬體：關節、腕部相機、錄影機
-  scan2cad/scanner.py    1 AprilTag 標定 -> 2 俯視偵測（YOLOE-26 + SAM2.1）-> 3 visual hull（4 張照片）
-  generate/trellis_run.py  4 TRELLIS v1：同 4 張照片 -> mesh
-  scan2cad/register.py   5 mesh 對齊 visual hull -> 6 CAD（mm STL、板座標 STL）、位姿
-  scan2cad/video.py      7 process.mp4
-        │  runs/<run>/cad/object_cad_mm.stl、cad/object_board_frame.stl、calib/calibration.json
-        ▼
-grasp/prepare_contacts.py                        (three_finger_grasp 環境)
-  asset_to_object_ply.py               CAD -> 物體座標 PLY（刪掉 TRELLIS 的內殼 / 看不到的面、把面翻正）
-  three_finger_grasp/convert_ply_to_npz.py   -> 2048 點點雲（含法向量）
-  three_finger_grasp/infer_contacts.py       -> N5K3：5 組候選、每組最多 3 區
-        │  objects/<名稱>/、contact_regions/multi_contact/<名稱>/
-        ▼
-grasp/scan2cad_grasp.py                          (scan2cad 環境 + Isaac Sim)
-  npz_grasp_planner.py   ADAPT：照 seed 順序，第一組「>= 2 區、不放寬就有可達夾法」的候選
-  scan2cad/kinematics.py FR3 DH + DLS IK：高處點、接近、下降、抬起都要解得出來
-  sim/sim_server.py --grasp --resume <run>   同一個世界（物體停在掃描結束的位置）張開、接近、下降、接觸偵測閉合、抬起 15 cm
-        │  runs/<run>/grasp/（rec/ 錄影、plan.json、result.json）
-        ▼
-grasp/scan2cad_grasp_video.py                    (scan2cad 環境)
-  process.mp4 + 8 CAD -> 點雲卡片 + 9 接觸區域 / ADAPT 卡片 + 10 夾取錄影 + 11 結果  ->  runs/<run>/full_pipeline.mp4
-```
+## 安裝
 
-夾取端只用掃描自己估的東西（AprilTag 標定、CAD、位姿）；模擬真值（`sim_private/`）只在事後判斷有沒有抬起來、影片裡顯示高度變化。
+需要：Linux、NVIDIA 顯卡（實測 RTX 3060 12 GB）、`ffmpeg`、中文字型 `fonts-noto-cjk`。
 
-## 目錄
+**1. 四個執行環境**
 
-```
-run_full_pipeline.sh            一行跑完四步（可 --from 某一步接著跑）
-assets/robot/                   v2_frankaFR3_3Fingers.usdz
-scan2cad/                       fr3-scan2cad 的子集
-  .env / .env.example           Isaac Sim、TRELLIS、Python 環境、機器人 USD 的路徑
-  scripts/run.py                掃描主流程（scan -> trellis -> register -> video；沒有 evaluate）
-  scripts/fetch_assets.py       從 NVIDIA 公開資產伺服器下載場景用到的物件（新機器才需要）
-  scan2cad/                     scanner / detect / vision / kinematics / register / video
-  sim/sim_server.py             Isaac Sim 硬體替身（掃描 + --grasp 夾取模式）
-  generate/                     TRELLIS v1 推論
-  common/                       RPC 協定、.env 讀取
-  configs/scenes/multi_baseball.json        模擬世界（棒球 + 罐頭 + 杯子；brain 禁止讀）
-  configs/scans/multi_baseball_yoloe.json   掃描設定（= baseball_full 用的 inputs_config/scan.json）
-  configs/scenes/multi_<物品>.json、full8_cookie_box.json   八個 YCB 物品的模擬世界（full8v2 用的）
-  configs/scans/multi_<物品>.json、full8v2_cookie_box.json  八個物品的掃描設定（SAM3 偵測）
-  configs/calibration/<物品>.json   八個物品各自的標定（CALIB= 沿用，省掉每個約 2 分鐘的標定）
-  configs/gripper_poses.json    三指張開 / 閉合關節角
-  assets/                       AprilTag 貼圖、木紋
-  weights/                      yoloe-26l-seg.pt、sam2.1_b.pt、mobileclip2_b.ts（YOLOE 文字編碼）、sam3.pt（SAM3，八物品設定用）
-three_finger_grasp/             接觸點程式（只留推論用到的）
-  scripts/                      convert_ply_to_npz.py、infer_contacts.py
-  src/                          preprocessing / contact_prior / contact_regions
-  third_party/contact_gen/      diffusion 網路、retrieval、pointnet2 CUDA 原始碼
-  assets/                       contact_prior_k3.pkl、pointnet2_ssg_wo_normals.pth、memory_bank_train.pt（見 ASSET_MANIFEST.md）
-  configs/contact_model.json
-grasp/                          Three_jaw_clamp 的串接 / 規劃 / 夾取 / 影片
-  prepare_contacts.py           CAD -> 點雲 -> 接觸區域（原 new_object_pipeline.py 只留 --scan2cad 的 prepare + contacts）
-  asset_to_object_ply.py        mesh -> 物體座標 PLY（拿掉 USD 讀寫）
-  npz_grasp_planner.py          三指夾取規劃（純 numpy）+ finger_curl_model.npz（整根手指捲入模型）
-  scan2cad_grasp.py             ADAPT + IK + 模擬器夾取
-  scan2cad_grasp_video.py       完整影片
-（執行後產生）runs/<run>/、objects/<名稱>/、contact_regions/multi_contact/<名稱>/
-test/                           完整流程測試的輸出（DATA=test）
-```
-
-## 環境
-
-| 環境 | 用在 | 需要 |
+| 環境 | 用來跑 | 怎麼裝 |
 |---|---|---|
-| Isaac Sim 6.0.1（`~/isaacsim6.0.1/python.sh`） | `sim/sim_server.py`（掃描、夾取） | Isaac 物件資產（`ISAAC_ASSET_ROOTS`，或 `scripts/fetch_assets.py` 下載） |
-| `scan2cad`（Python 3.11） | brain、register、video、`scan2cad_grasp*.py` | `scan2cad/pyproject.toml`：torch 2.6、ultralytics 8.4.202、opencv、trimesh、fast-simplification、Pillow、scipy |
-| `trellis` + `~/trellis` | `generate/trellis_run.py` | TRELLIS v1 原始碼與權重（`TRELLIS_ROOT` 底下的 `TRELLIS/`、`cache/`、`trellis_weights.json`） |
-| `three_finger_grasp`（Python 3.10） | `prepare_contacts.py` | CUDA PyTorch、PyTorch3D、`pointnet2_cuda`（`third_party/contact_gen/pointnet_lib` 編譯）、trimesh、scipy、scikit-learn、einops |
+| Isaac Sim 6.0.1 | 模擬器（掃描、夾取） | 照 NVIDIA 官方說明安裝 |
+| `scan2cad`（Python 3.11） | 掃描、夾取規劃、影片 | `pip install -e scan2cad` |
+| `three_finger_grasp`（Python 3.10） | 接觸點生成 | 先裝 CUDA 版 PyTorch 和 PyTorch3D，再 `pip install -e three_finger_grasp` 和 `pip install three_finger_grasp/third_party/contact_gen/pointnet_lib` |
+| `trellis` | 生成 3D 模型 | 照 TRELLIS v1 官方說明安裝（含權重） |
 
-其他：`ffmpeg` / `ffprobe`、字型 `/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc`（影片中文字）。
+**2. 模型權重**
 
-本機已經有這四個環境；換機器時：
-1. `cp scan2cad/.env.example scan2cad/.env`，填入 Isaac、TRELLIS、Python 路徑；`ROBOT_USD`、`GRIPPER_POSES` 指向本專案裡的檔案（要絕對路徑或 `~/`）。
-2. scan2cad 環境：`cd scan2cad && python3.11 -m venv .venv && .venv/bin/pip install -e .`（或用 conda），`BRAIN_PYTHON` 指過去。
-3. three_finger_grasp 環境：先裝 CUDA 版 PyTorch / PyTorch3D，再 `pip install -e three_finger_grasp` 和
-   `pip install three_finger_grasp/third_party/contact_gen/pointnet_lib`。
-4. 物件資產：`scan2cad/.venv/bin/pip install -e scan2cad[assets] && scan2cad/.venv/bin/python scan2cad/scripts/fetch_assets.py`，
-   再把 `scan2cad/.asset_cache/Assets/Isaac/6.0` 加進 `ISAAC_ASSET_ROOTS`。
+把權重放到下面這些位置。GitHub 版沒有附權重。
+
+```
+scan2cad/weights/yoloe-26l-seg.pt
+scan2cad/weights/sam2.1_b.pt
+scan2cad/weights/mobileclip2_b.ts
+scan2cad/weights/sam3.pt                        （換其他物品時才會用到；預設的棒球用 YOLOE）
+three_finger_grasp/assets/checkpoints/contact_prior_k3.pkl
+three_finger_grasp/assets/checkpoints/pointnet2_ssg_wo_normals.pth
+three_finger_grasp/assets/memory_banks/memory_bank_train.pt
+```
+
+**3. 路徑設定**
+
+```bash
+cp scan2cad/.env.example scan2cad/.env
+```
+
+打開 `scan2cad/.env`，把下面幾項改成你電腦上的路徑（用絕對路徑或 `~/` 開頭）：
+- Isaac Sim、TRELLIS 和各個 Python 環境
+- 本專案裡的 `assets/robot/v2_frankaFR3_3Fingers.usdz`
+- 本專案裡的 `scan2cad/configs/gripper_poses.json`
+
+**4. 場景物件**
+
+場景用到的香蕉、杯子等 3D 模型要從 NVIDIA 下載：
+
+```bash
+pip install -e "scan2cad[assets]"
+python scan2cad/scripts/fetch_assets.py
+```
+
+檔案會下載到 `scan2cad/.asset_cache/Assets/Isaac/6.0`。把這個路徑填進 `.env` 的 `ISAAC_ASSET_ROOTS`。
 
 ## 執行
 
+在專案資料夾裡執行：
+
 ```bash
-cd ~/Desktop/Three_Claw_Project
-./run_full_pipeline.sh                                  # -> runs/baseball/full_pipeline.mp4
-./run_full_pipeline.sh --from contacts                  # 掃描已經跑過，從接觸點開始
-RUN=runs/baseball2 CALIB=runs/baseball/calib/calibration.json ./run_full_pipeline.sh   # 新的 run、沿用標定
-DATA=test RUN=test/runs/baseball ./run_full_pipeline.sh  # 測試：所有輸出（runs、objects、contact_regions）都放 test/
+./run_full_pipeline.sh                          # 夾棒球，約 6 分鐘 → runs/baseball/full_pipeline.mp4
 ```
 
-八個 YCB 物品（banana、baseball、cookie_box、mug、mustard_bottle、power_drill、rubiks_cube、soup_can），
-SAM3 偵測、沿用標定、不做影片（每個約 4~5 分鐘；cookie_box 的場景是 `full8_cookie_box.json`、掃描設定是 `full8v2_cookie_box.json`）：
+常用選項（寫在指令前面，`--from` 寫在後面）：
+
+| 選項 | 作用 |
+|---|---|
+| `RUN=runs/baseball2` | 換輸出資料夾。每次掃描都要用新的資料夾 |
+| `CALIB=scan2cad/configs/calibration/baseball.json` | 沿用做好的相機標定，省約 1.5 分鐘 |
+| `NO_VIDEO=1` | 不做影片，只要 CAD 和夾取結果，省 1~2 分鐘 |
+| `--from contacts` | 前面的步驟已經跑過，從這一步接著跑（可填 `scan`、`contacts`、`grasp`、`video`） |
+
+例如沿用標定、不做影片：
+
+```bash
+RUN=runs/baseball2 CALIB=scan2cad/configs/calibration/baseball.json NO_VIDEO=1 ./run_full_pipeline.sh
+```
+
+**換其他物品**：可以換成 banana、mug、mustard_bottle、power_drill、rubiks_cube、soup_can。
 
 ```bash
 o=banana
-DATA=test/full8 RUN=test/full8/runs/$o OBJ=${o}_scan NO_VIDEO=1 \
-  SCENE=$PWD/scan2cad/configs/scenes/multi_$o.json SCAN=$PWD/scan2cad/configs/scans/multi_$o.json \
+RUN=runs/$o OBJ=${o}_scan \
+  SCENE=scan2cad/configs/scenes/multi_$o.json SCAN=scan2cad/configs/scans/multi_$o.json \
   CALIB=scan2cad/configs/calibration/$o.json ./run_full_pipeline.sh
 ```
 
-環境變數：`RUN`（輸出資料夾，預設 `runs/baseball`）、`OBJ`（物體名稱，預設 `baseball_scan`）、`SCENE`、`SCAN`、`CALIB`、
-`DATA`（`objects/`、`contact_regions/` 放哪，預設專案根目錄；`grasp/*.py` 讀的是 `THREE_CLAW_DATA`）、
-`S_PY`（scan2cad Python）、`P_PY`（three_finger_grasp Python）、
-`NO_VIDEO=1`（不做 `process.mp4` 和第 4 步 `full_pipeline.mp4`：影片只給人看，夾取用不到；完整版約省 117 s、沿用標定約省 62 s）。
+cookie_box 的設定檔名稱不一樣：場景用 `full8_cookie_box.json`，掃描設定用 `full8v2_cookie_box.json`。
 
-分開跑（Three_Claw_Project 根目錄）：
+## 輸出
 
-```bash
-S=~/miniconda3/envs/scan2cad/bin/python
-P=~/miniconda3/envs/three_finger_grasp/bin/python
-$S scan2cad/scripts/run.py --scene scan2cad/configs/scenes/multi_baseball.json \
-   --scan scan2cad/configs/scans/multi_baseball_yoloe.json --out runs/baseball     # 加 --gui 看 Isaac 視窗；--no-video 不做 process.mp4
-$P grasp/prepare_contacts.py baseball_scan --scan2cad runs/baseball
-$S grasp/scan2cad_grasp.py baseball_scan --run runs/baseball                       # --plan-only 只規劃、不開模擬器
-$S grasp/scan2cad_grasp_video.py baseball_scan --run runs/baseball                 # --short：精簡版
+結果在 `runs/<資料夾>/` 底下：
+
+| 檔案 | 內容 |
+|---|---|
+| `full_pipeline.mp4` | 完整影片 |
+| `process.mp4` | 掃描那一段的影片 |
+| `cad/object_cad_mm.stl` | 掃出來的 CAD（單位 mm，原點在物體底部中心） |
+| `cad/pose_and_scale.json` | 物體的位置和尺寸，以及對齊好壞（輪廓 IoU，越接近 1 越好） |
+| `calib/calibration.json` | 相機標定，下次可以用 `CALIB=` 沿用 |
+| `grasp/plan.json` | 用了哪組候選、手指怎麼放、手臂的關節角 |
+| `grasp/result.json` | 有沒有夾起來、抬了多高 |
+
+接觸點的結果在專案根目錄：
+- `objects/<物體>/`：點雲
+- `contact_regions/multi_contact/<物體>/`：5 組候選
+
+## 實測（棒球）
+
+| | 時間 | 結果 |
+|---|---|---|
+| 完整（含標定） | 354 秒 | 抬起 14.5 cm |
+| 沿用標定 | 266 秒 | 抬起 14.6 cm |
+
+## 常見問題
+
+- **`Address already in use`**：上一次的模擬器還沒關（它會佔用 port 6200、6201）。等它結束或把它關掉再跑。
+- **`... exists; choose a new --out`**：掃描要用新的輸出資料夾，換一個 `RUN=`。
+- **夾取步驟停下來，說 `grasp/rec` 已存在**：這個資料夾已經夾過一次了。把 `grasp/` 移走，再用 `--from grasp` 重跑。
+- **提醒輪廓 IoU < 0.85**：CAD 的形狀可能不準，接觸點和夾取也會跟著偏。
+
+## 資料夾
+
 ```
-
-注意：
-- `scan` 階段要新的輸出資料夾；`scan2cad_grasp.py` 遇到 `<run>/grasp/rec` 已存在會停（換 `--out` 或先移走）。
-- `prepare_contacts.py` 同一個 run 的輸出已存在就跳過（`--force` 重做）；同名物體換了 run 會自動重做。
-- 掃描時 `scanner.py` 的 audit hook 不准讀 `sim_private/`、`configs/scenes/`、錄影檔（brain 只能用 RGB + 關節角）。
-
-## 輸出（`runs/<run>/`）
-
+run_full_pipeline.sh     一行指令跑完四步
+assets/robot/            手臂和三指夾爪的模型
+scan2cad/                第 1 步：掃描 → CAD（含模擬器程式、設定檔、權重）
+three_finger_grasp/      第 2 步：接觸點生成模型
+grasp/                   第 2~4 步：串接、夾取規劃、模擬器夾取、影片
 ```
-process.mp4               掃描影片（1–7）
-calib/calibration.json    內參、手眼、base_T_board
-locate/ views/ inputs/    偵測、visual hull、TRELLIS 輸入照片
-trellis/                  TRELLIS 原始 mesh
-cad/                      object_cad_mm.stl、object_board_frame.stl、pose_and_scale.json、visual hull
-grasp/plan.json / plan.png   ADAPT 挑的候選、夾法、關節角
-grasp/rec/                夾取錄影畫格
-grasp/result.json         抬起高度、成功與否（模擬真值，只用來判斷）
-full_pipeline.mp4         完整影片
-```
-
-## 驗證（2026-11-23，用 `runs/baseball_full` 的掃描結果）
-
-- `prepare_contacts.py`：`points_2048.npz` 和 5 組 `candidate_*.npz` 跟 Three_jaw_clamp 裡的 `baseball_scan` 逐位元相同。
-- `scan2cad_grasp.py --plan-only`：同樣挑候選 2 的第 2 個夾法（spread、A_1/B_1 −60/60°、2 區），`plan.json` 一致。
-- `scan2cad_grasp_video.py`：1990 格、132.7 s，跟原本的 `full_pipeline.mp4` 一樣；抽查畫格只有卡片 8 的「來源」路徑文字不同（run 資料夾名稱）。
-- 掃描（Isaac + TRELLIS）和模擬器夾取沒有重新跑：程式跟 fr3-scan2cad 目前的版本相同，只改了 `run.py`（拿掉 evaluate、預設值）和 `.env` 的路徑。
-
-## 跟原專案的差異
-
-- `scan2cad/scripts/run.py`：拿掉 evaluate / verify video 階段（`eval/` 沒收進來）；預設場景 / 掃描設定改成棒球；預設輸出到 `../runs/`。
-- `scan2cad/.env`：`ROBOT_USD` → `assets/robot/v2_frankaFR3_3Fingers.usdz`、`GRIPPER_POSES` → `scan2cad/configs/gripper_poses.json`。
-- `grasp/scan2cad_grasp.py`、`scan2cad_grasp_video.py`：專案根目錄改成 `Three_Claw_Project`，`--repo` 預設本專案的 `scan2cad/`，
-  `ISAAC_PYTHON` 改讀 `scan2cad/.env`。
-- `grasp/prepare_contacts.py`：原 `new_object_pipeline.py` 只留 `--scan2cad` 的 prepare + contacts（不寫 USD、不算碰撞近似、
-  不產生 K5、沒有 place / check / scene / trials）。
-- `three_finger_grasp/`：沒收 tests、docs、inputs、visualization、`pointnet_lib/build`；scan2cad 沒收
-  `tools/`、`tests/`、`docs/`；物件設定只收棒球（YOLOE）和八個 YCB 物品（SAM3，含 `weights/sam3.pt`）。
