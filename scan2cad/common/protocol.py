@@ -17,6 +17,7 @@ COMMANDS = {
     "get_joints",   # -> encoder readings (7 arm joints)
     "move",         # joint-space waypoints, executed with a smooth profile
     "capture",      # -> wrist RGB frame (PNG bytes) + encoder readings at exposure
+    "scene_capture",  # -> fixed scene RGB-D camera: npz (rgb, depth_mm) + K (scenes with a scene_camera only)
     "annotate",     # brain pushes a status line / overlay picture into the recording
     "idle",         # keep recording for N seconds without moving (e.g. while computing)
     "fingers",      # finger joint targets (grasp session; a real hand driver takes these too)

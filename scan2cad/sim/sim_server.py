@@ -384,6 +384,18 @@ class Rig:
         self._intrinsics(self.wrist_path, wc["focal_mm"], wc["h_aperture_mm"], wc["v_aperture_mm"])
         self.wrist_mount = M
 
+        # Optional fixed scene RGB-D camera (SAM-6D flow).  Its pose stays private like everything else; the
+        # brain gets RGB + depth + K from scene_capture and finds the pose from the AprilTags in view.
+        sc = cfg.get("scene_camera")
+        self.scene_path = "/World/SceneCam" if sc else None
+        if sc:
+            cam = UsdGeom.Camera.Define(stage, self.scene_path)
+            Tcv = np.asarray(sc["T_world_camera_opencv_m"], float)
+            self.scene_T_world_cv = Tcv
+            Tusd = Tcv @ np.diag([1.0, -1.0, -1.0, 1.0])   # OpenCV camera -> USD camera axes
+            UsdGeom.Xformable(cam.GetPrim()).AddTransformOp().Set(Gf.Matrix4d(Tusd.T.tolist()))
+            self._intrinsics(self.scene_path, sc["focal_mm"], sc["h_aperture_mm"], sc["v_aperture_mm"])
+
         self.robot = self.world.scene.add(Articulation(ROBOT, name="fr3"))
         # physics-side object pose (USD xforms of rigid bodies are not refreshed while simulating with Fabric)
         self.object_rb = self.world.scene.add(RigidPrim("/World/Object", name="object_rb")) if args.grasp else None
@@ -393,9 +405,14 @@ class Rig:
         self.wrist_res = tuple(wc["resolution"])
         self.ext = Camera("/World/Camcorder", resolution=self.rec_res)
         self.wrist = Camera(self.wrist_path, resolution=self.wrist_res)
+        self.scene_res = tuple(sc["resolution"]) if sc else None
+        self.scene_cam = Camera(self.scene_path, resolution=self.scene_res) if sc else None
         self.world.reset()
         self.ext.initialize()
         self.wrist.initialize()
+        if self.scene_cam is not None:
+            self.scene_cam.initialize()
+            self.scene_cam.add_distance_to_image_plane_to_frame()
         eye, look = np.array(args.rec_eye or rec["eye"], float), np.array(args.rec_look or rec["look_at"], float)
         self.ext.set_world_pose(eye, self._lookat_quat(eye, look), camera_axes="usd")
         self._intrinsics("/World/Camcorder", rec["focal_mm"], rec["h_aperture_mm"], rec["h_aperture_mm"] * self.rec_res[1] / self.rec_res[0])
@@ -418,7 +435,7 @@ class Rig:
         self.frame_idx = 0
         self.sim_time = 0.0
         self.status = "boot"
-        for d in ("rec/ext", "rec/wrist", "rec/overlays", "sim_private"):
+        for d in ("rec/ext", "rec/wrist", "rec/overlays", "sim_private") + (("rec/scene",) if sc else ()):
             (out / d).mkdir(parents=True, exist_ok=True)
         self.frames_log = (out / "rec/frames.jsonl").open("a")
         self.events_log = (out / "rec/events.jsonl").open("a")
@@ -482,6 +499,9 @@ class Rig:
         i = self.frame_idx
         cv2.imwrite(str(self.out / f"rec/ext/{i:06d}.jpg"), ext[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90])
         cv2.imwrite(str(self.out / f"rec/wrist/{i:06d}.jpg"), cv2.resize(wr, (640, 360))[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 88])
+        if self.scene_cam is not None:  # live view of the fixed scene camera (for the video)
+            cv2.imwrite(str(self.out / f"rec/scene/{i:06d}.jpg"), self._rgb(self.scene_cam, self.scene_res)[..., ::-1],
+                        [cv2.IMWRITE_JPEG_QUALITY, 90])
         # joint encoders are ordinary robot telemetry (a real arm streams them too); the video uses them
         # to re-project the brain's own estimates onto the live wrist view.
         self.frames_log.write(json.dumps({"frame": i, "t": round(self.sim_time, 4), "status": self.status,
@@ -618,6 +638,34 @@ class Rig:
         assert ok
         return {"q": q.tolist(), "sim_time": self.sim_time, "width": rgb.shape[1], "height": rgb.shape[0]}, png.tobytes()
 
+    def scene_capture(self):
+        """Fixed scene RGB-D camera: what its driver gives (RGB, depth along the optical axis in mm, K)."""
+        if self.scene_cam is None:
+            raise RuntimeError("this scene has no scene_camera")
+        for _ in range(int(0.3 * PHYSICS_HZ)):
+            self._step(render=False)
+        for _ in range(8):  # let the renderer converge on the still pose
+            self._step(render=True)
+        self.record_frame()
+        rgb = self._rgb(self.scene_cam, self.scene_res)
+        z = self.scene_cam.get_depth()
+        if z is None:
+            raise RuntimeError("scene camera depth not ready")
+        z = np.asarray(z, float)
+        mm = np.where(np.isfinite(z) & (z > 0) & (z < 65.0), np.round(z * 1000.0), 0).astype(np.uint16)  # 0 = invalid
+        if self.object_rb is not None:  # object pose at the exposure: evaluation only (sim_private)
+            pos, quat = self.object_rb.get_world_poses()
+            (self.out / "sim_private/scene_capture_object_pose.json").write_text(json.dumps(
+                {"frame": self.frame_idx - 1, "pos": np.asarray(pos)[0].tolist(), "quat_wxyz": np.asarray(quat)[0].tolist()}))
+        sc = self.cfg["scene_camera"]
+        W, H = self.scene_res
+        fx, fy = sc["focal_mm"] / sc["h_aperture_mm"] * W, sc["focal_mm"] / sc["v_aperture_mm"] * H
+        import io
+        buf = io.BytesIO()
+        np.savez_compressed(buf, rgb=rgb, depth_mm=mm)
+        return {"K": [[fx, 0, W / 2], [0, fy, H / 2], [0, 0, 1]], "width": W, "height": H, "depth_unit_mm": 1.0,
+                "q": self.encoders().tolist(), "sim_time": self.sim_time, "frame": self.frame_idx - 1}, buf.getvalue()
+
     def annotate(self, header, blob):
         ev = {"frame": self.frame_idx, "t": self.sim_time, "text": header.get("text", ""),
               "phase": header.get("phase"), "hold_s": float(header.get("hold_s", 0.0)),
@@ -658,6 +706,7 @@ class Rig:
             "usd_camera_axes_note": "USD camera looks along -Z with +Y up; OpenCV camera = USD @ diag(1,-1,-1)",
             "robot_base_world": [0, 0, 0],
             "link8_world_final": {"pos": np.asarray(pos8)[0].tolist(), "quat_wxyz": np.asarray(quat8)[0].tolist()},
+            "scene_camera_T_world_opencv": None if self.scene_cam is None else self.scene_T_world_cv.tolist(),
             "scene_config": self.cfg,
             "frames_recorded": self.frame_idx,
         }
@@ -718,6 +767,9 @@ def serve(rig: Rig, port: int):
             elif cmd == "capture":
                 meta, png = rig.capture()
                 protocol.send(conn, {"ok": True, **meta}, png)
+            elif cmd == "scene_capture":
+                meta, npz = rig.scene_capture()
+                protocol.send(conn, {"ok": True, **meta}, npz)
             elif cmd == "annotate":
                 protocol.send(conn, {"ok": True, **rig.annotate(header, blob)})
             elif cmd == "fingers":
