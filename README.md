@@ -15,7 +15,7 @@
 | 步驟 | 細節 | 程式 |
 |---|---|---|
 | 1 掃描 | AprilTag 標定相機 → 用文字找出物體（SAM3）→ 從 4 個角度拍照、算出物體外殼 → TRELLIS 用這 4 張照片生成 3D 模型 → 對齊到外殼，得到真實尺寸的 CAD | `scan2cad/` |
-| 2 接觸點 | CAD 取樣成 2048 個點 → 生成 5 組候選，每組最多 3 個接觸區域 | `three_finger_grasp/`、`grasp/prepare_contacts.py` |
+| 2 接觸點 | CAD 取樣成 2048 個點 → 生成 5 組候選，每組最多 3 個接觸區域 | `three_finger_touch_point/`、`grasp/prepare_contacts.py` |
 | 3 夾取 | 依序檢查 5 組候選，用第一組「手指放得到、手臂也到得了」的，在同一個模擬世界裡夾起來 | `grasp/scan2cad_grasp.py` |
 | 4 影片 | 掃描影片 + 點雲和接觸點畫面 + 夾取錄影 | `grasp/scan2cad_grasp_video.py` |
 
@@ -32,7 +32,7 @@
 |---|---|---|
 | Isaac Sim 6.0.1 | 模擬器（掃描、夾取） | 照 NVIDIA 官方說明安裝 |
 | `scan2cad`（Python 3.11） | 掃描、夾取規劃、影片 | `pip install -e scan2cad` |
-| `three_finger_grasp`（Python 3.10） | 接觸點生成 | 先裝 CUDA 版 PyTorch 和 PyTorch3D，再 `pip install -e three_finger_grasp` 和 `pip install three_finger_grasp/third_party/contact_gen/pointnet_lib` |
+| `three_finger_grasp`（Python 3.10） | 接觸點生成 | 先裝 CUDA 版 PyTorch 和 PyTorch3D，再 `pip install -e three_finger_touch_point` 和 `pip install three_finger_touch_point/third_party/contact_gen/pointnet_lib` |
 | `trellis` | 生成 3D 模型 | 照 TRELLIS v1 官方說明安裝（含權重） |
 
 **2. 模型權重**
@@ -41,9 +41,9 @@
 
 ```
 scan2cad/weights/sam3.pt                        偵測物體（從 Hugging Face 申請下載）
-three_finger_grasp/assets/checkpoints/contact_prior_k3.pkl
-three_finger_grasp/assets/checkpoints/pointnet2_ssg_wo_normals.pth
-three_finger_grasp/assets/memory_banks/memory_bank_train.pt
+three_finger_touch_point/assets/checkpoints/contact_prior_k3.pkl
+three_finger_touch_point/assets/checkpoints/pointnet2_ssg_wo_normals.pth
+three_finger_touch_point/assets/memory_banks/memory_bank_train.pt
 ```
 
 拿不到 SAM3 的話，棒球可以改用 YOLOE 偵測：準備 `scan2cad/weights/` 底下的
@@ -142,9 +142,9 @@ cookie_box 的設定檔名稱不一樣：場景用 `full8_cookie_box.json`，掃
 ## 資料夾
 
 ```
-run_full_pipeline.sh     一行指令跑完四步
-assets/robot/            手臂和三指夾爪的模型
-scan2cad/                第 1 步：掃描 → CAD（含模擬器程式、設定檔、權重）
-three_finger_grasp/      第 2 步：接觸點生成模型
-grasp/                   第 2~4 步：串接、夾取規劃、模擬器夾取、影片
+run_full_pipeline.sh      一行指令跑完四步
+assets/robot/             手臂和三指夾爪的模型
+scan2cad/                 第 1 步：掃描 → CAD（含模擬器程式、設定檔、權重）
+three_finger_touch_point/ 第 2 步：接觸點生成模型
+grasp/                    第 2~4 步：串接、夾取規劃、模擬器夾取、影片
 ```

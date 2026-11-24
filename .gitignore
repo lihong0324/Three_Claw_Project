@@ -1,19 +1,19 @@
 # 執行產生的資料
 runs/
 objects/
-# 只忽略根目錄的輸出；three_finger_grasp/src/contact_regions/ 是程式碼
+# 只忽略根目錄的輸出；three_finger_touch_point/src/contact_regions/ 是程式碼
 /contact_regions/
 scan2cad/.asset_cache/
 scan2cad/weights/runs/
 scan2cad/weights/.cache/
 # 本機路徑
 scan2cad/.env
-# 大檔（模型權重、機器人資產）另外傳，見 README / three_finger_grasp/ASSET_MANIFEST.md
+# 大檔（模型權重、機器人資產）另外傳，見 README / three_finger_touch_point/ASSET_MANIFEST.md
 scan2cad/weights/*.pt
 scan2cad/weights/*.ts
-three_finger_grasp/assets/**/*.pt
-three_finger_grasp/assets/**/*.pth
-three_finger_grasp/assets/**/*.pkl
+three_finger_touch_point/assets/**/*.pt
+three_finger_touch_point/assets/**/*.pth
+three_finger_touch_point/assets/**/*.pkl
 __pycache__/
 *.egg-info/
 test/

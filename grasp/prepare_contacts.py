@@ -35,7 +35,7 @@ DATA = os.path.abspath(os.path.expanduser(os.environ.get("THREE_CLAW_DATA", ROOT
 sys.path.insert(0, HERE)
 import asset_to_object_ply as a2p  # noqa: E402
 
-TFG = os.path.join(ROOT, "three_finger_grasp")                    # 接觸點程式
+TFG = os.path.join(ROOT, "three_finger_touch_point")              # 接觸點程式
 
 # ---- contact 生成（N5K3）----
 NUM_CANDIDATES, MAX_REGIONS = 5, 3
