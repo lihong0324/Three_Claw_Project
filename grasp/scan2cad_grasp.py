@@ -37,8 +37,6 @@ ISAAC_PYTHON = os.path.expanduser("~/isaacsim6.0.1/python.sh")   # scan2cad/.env
 MIN_REGIONS = MIN_PLAN_REGIONS = 2
 REGION_FALLBACK = (1, "no_npz")
 TOP_K, LAYOUTS = 8, ("symmetric", "parallel", "spread")
-CONTACT_BACKS = (0.015, 0.0)         # 接觸點從指尖往指根移多少 (m)：先試 15 mm（夾深一點、用手指中段），
-                                     #   這組候選沒有可達夾法（矮的物體指尖會撞桌）才退回指尖
 FRICTION = 0.9                       # sim_server --grasp 的指墊 / 物體材質
 SPREAD_DEFAULT = {"symmetric": (-30.0, 30.0), "parallel": (-90.0, 90.0)}   # A_1 / B_1（度），plan 沒給 spread 時
 D_C = np.array([0.70711, -0.70711])  # C 指閉合方向（plan 座標 = TCP 的 (x, -y)），從 USD 的 C_3 轉軸算的
@@ -162,11 +160,11 @@ def adapt_pick(npz, cands, origin, R_obj, B, top_z, reach, q_home):
     """ADAPT（policy first）：seed 順序，>= MIN_REGIONS 區、不放寬就有「可達」夾法的第一組；都沒有才放寬"""
     log = []
 
-    def plan_one(path, relax, cb):
+    def plan_one(path, relax):
         pl = npz["load_contact_npz"](path)
         cloud = dict(pl, points=pl["points"] @ R_obj.T, normals=pl["normals"] @ R_obj.T)
         kw = dict(table_z=float(B[2, 3] - origin[2]), base_rel=-origin, mode="npz_region", modes=LAYOUTS,
-                  top_k=TOP_K, min_regions=MIN_PLAN_REGIONS, friction=FRICTION, gripper={"contact_back": cb})
+                  top_k=TOP_K, min_regions=MIN_PLAN_REGIONS, friction=FRICTION)
         if relax == "no_npz":
             kw.update(mode="no_npz", min_regions=None)
         elif relax is not None:
@@ -180,36 +178,26 @@ def adapt_pick(npz, cands, origin, R_obj, B, top_z, reach, q_home):
                 return i, ex
         return None, None
 
-    def plan_reachable(path, relax):
-        """CONTACT_BACKS 依序試（先夾深），回傳 (plans, cloud, i, ex, cb)；都不可達 ex = None"""
-        for cb in CONTACT_BACKS:
-            plans, cloud = plan_one(path, relax, cb)
-            i, ex = first_reachable(plans)
-            if ex:
-                break
-        return plans, cloud, i, ex, cb
-
     for k, path, nreg in cands:
         if nreg < MIN_REGIONS:
             log.append(f"候選 {k}：{nreg} 區，略過")
             continue
-        plans, cloud, i, ex, cb = plan_reachable(path, None)
-        log.append(f"候選 {k}：{nreg} 區，{len(plans)} 個夾法" + (f"，第 {i + 1} 個可達" if ex else "，都不可達" if plans else "")
-                   + (f"（接觸點在指尖後 {cb * 1000:.0f} mm）" if ex else ""))
+        plans, cloud = plan_one(path, None)
+        i, ex = first_reachable(plans)
+        log.append(f"候選 {k}：{nreg} 區，{len(plans)} 個夾法" + (f"，第 {i + 1} 個可達" if ex else "，都不可達" if plans else ""))
         say(log[-1])
         if ex:
-            return dict(candidate=k, file=path, relax=None, plan_index=i, n_plans=len(plans), contact_back=cb,
-                        cloud=cloud, **ex), log
+            return dict(candidate=k, file=path, relax=None, plan_index=i, n_plans=len(plans), cloud=cloud, **ex), log
     for relax in REGION_FALLBACK:
         best = None
         for k, path, nreg in cands:
             if nreg < MIN_REGIONS:
                 continue
-            plans, cloud, i, ex, cb = plan_reachable(path, relax)
+            plans, cloud = plan_one(path, relax)
+            i, ex = first_reachable(plans)
             if ex and (best is None or (ex["plan"]["n_regions"], ex["plan"]["score"]) > best[0]):
                 best = ((ex["plan"]["n_regions"], ex["plan"]["score"]),
-                        dict(candidate=k, file=path, relax=relax, plan_index=i, n_plans=len(plans), contact_back=cb,
-                             cloud=cloud, **ex))
+                        dict(candidate=k, file=path, relax=relax, plan_index=i, n_plans=len(plans), cloud=cloud, **ex))
         log.append(f"放寬 {relax}：" + ("找到" if best else "沒有"))
         say(log[-1])
         if best:
@@ -336,11 +324,11 @@ def main():
     a1, b1 = (spread["A_1_Joint"], spread["B_1_Joint"]) if spread else SPREAD_DEFAULT[p["mode"]]
     say(f"ADAPT 用候選 {sel['candidate']}（{os.path.basename(sel['file'])}）的第 {sel['plan_index'] + 1} 個夾法："
         f"{p['mode']}，三指落在 {p['n_regions']} 區，傾斜 {p['tilt_deg']:.0f}°，A_1/B_1 {a1:.0f}/{b1:.0f}°"
-        f"，接觸點在指尖後 {sel['contact_back'] * 1000:.0f} mm（規劃 {time.time() - t0:.1f} s）")
+        f"（規劃 {time.time() - t0:.1f} s）")
     os.makedirs(out, exist_ok=True)
     plan_figure(sel, os.path.join(out, "plan.png"))
     rec = dict(candidate=sel["candidate"], file=os.path.relpath(sel["file"], DATA), relax=sel["relax"],
-               plan_index=sel["plan_index"], n_plans=sel["n_plans"], contact_back_m=sel["contact_back"], adapt_log=log, mode=p["mode"],
+               plan_index=sel["plan_index"], n_plans=sel["n_plans"], adapt_log=log, mode=p["mode"],
                n_regions=int(p["n_regions"]), score=float(p["score"]), tilt_deg=float(p["tilt_deg"]),
                spread_deg=[float(a1), float(b1)], object_origin_base=origin.tolist(), object_height_m=height,
                tcp_R=sel["R"].tolist(), grasp=sel["grasp"].tolist(), pre=sel["pre"].tolist(), travel=sel["travel"].tolist(),

@@ -116,8 +116,6 @@ DEFAULT_GRIPPER = {
     "pad_depth": 0.0,             # 指墊接觸點在 TCP 前方多遠 (m)（沿接近方向；TCP 就定在指墊接觸點，
                                   #   預先合爪後量到 A/B 張開約 -5 mm、其他約 +3 mm，見 fr3_setup.py 的 TCP_OFFSET_FROM_HAND）
     "tip_extra": 0.006,           # 指尖最前緣比指墊接觸點再往前多少 (m)
-    "contact_back": 0.0,          # 接觸點從指尖往指根移多少 (m)：> 0 = 手再往前伸這麼多、用手指比較中間的地方夾
-                                  #   （規劃時 pad_depth 減掉、tip_extra 加上這個值；手掌、桌面、手指捲入檢查都跟著算）
     "palm_offset": 0.075,         # 手掌最前緣在 TCP 後方多遠 (m)
     "palm_radius": 0.055,         # 手掌（三爪底座）半徑 (m)
 }
@@ -615,7 +613,6 @@ def _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, mode, offset, thetas, grip
         out.update(center3=center3, contact=contact, normal=normal, D3=D3, NL3=NL3, lat=lat,
                    radius=radius, radius_c=radius_c, open_r=open_r, score_f=score_f, region=region, edge=edge,
                    fr_ang=fr_ang, width=width, tilt=tilt, n_regions=n_regions, torque_arm=arm,
-                   contact_back=float(g.get("contact_back", 0.0)),
                    clearance=center3[:, None, :] - D3 * radius_c[:, :, None] + NL3 * lat[:, :, None],
                    violations=[k for k, v in checks.items() if not v[0]])
     return out
@@ -881,7 +878,7 @@ def finger_curl(ctx, ev, a, row=0):
         shift = open_r[f] - M["open_r"]
         r = -(rel @ D3[f]) - shift
         y = rel @ NL3[f] - lat[f]
-        z = rel @ a + z_tcp - ev.get("contact_back", 0.0)   # 夾深一點 = 手再往前 contact_back
+        z = rel @ a + z_tcp
         near = (r > -0.04) & (r < 0.12) & (z > -0.07) & (z < 0.09) & (np.abs(y) < 0.03)
         r, y, z, Pn = r[near], y[near], z[near], P[near]
         p2 = np.minimum(100.0, p0[f] + CURL_SPEED[0] * k)
@@ -966,9 +963,6 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
         over = by_mode.get(m) or {}
         gm[m] = dict(g, **{k: v for k, v in over.items() if k != "lateral"})
         gm[m]["lateral"] = dict(g["lateral"], **over.get("lateral", {}))
-        cb = float(gm[m].get("contact_back", 0.0))
-        gm[m]["pad_depth"] = gm[m]["pad_depth"] - cb    # 接觸點在 TCP 後方 cb：TCP（指尖）再往前伸 cb
-        gm[m]["tip_extra"] = gm[m]["tip_extra"] + cb    # 指尖比接觸點多伸出 cb
     region_mode = mode in REGION_MODES
     required = DIRECT_REQUIRED_CHECKS if mode == "npz_region_raw" else None
     weights = WEIGHTS[mode] if isinstance(mode, str) else mode
