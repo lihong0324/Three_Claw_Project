@@ -2,7 +2,7 @@
 # fr3-scan2cad 掃描完之後的夾取：同一個模擬世界（物體停在掃描結束的位置），夾取端只用掃描結果
 #
 #   掃描（scan2cad）           -> runs/<run>/calib/calibration.json（base_T_board）、cad/object_board_frame.stl
-#   接觸點（程式）      -> grasp/prepare_contacts.py <名稱> --scan2cad runs/<run>（contact_regions/multi_contact/<名稱>/）
+#   接觸點（接觸點程式）        -> grasp/prepare_contacts.py <名稱> --scan2cad runs/<run>（contact_regions/multi_contact/<名稱>/）
 #   這支                        -> ADAPT 挑候選 / 夾法（npz_grasp_planner）-> IK（scan2cad 的 FR3 DH + 三爪 TCP）
 #                                 -> 模擬器（sim_server.py --grasp --resume <run>）張開、接近、下降、閉合、抬起
 #
@@ -361,7 +361,7 @@ def main():
         ph = "10 夾取 Grasp (ADAPT)"
         img = open(os.path.join(out, "plan.png"), "rb").read()
         call("annotate", img, text=f"ADAPT：候選 {sel['candidate']}（{p['n_regions']} 區）{p['mode']}，"
-                                   f"接觸點 = contact 生成", phase=ph, hold_s=2.5)
+                                   f"接觸點 = 接觸點生成程式", phase=ph, hold_s=2.5)
         q = np.asarray(call("get_joints")["q"])
         call("annotate", text="張開三指（剪刀角照夾法）", phase=ph)
         call("fingers", targets=dict(opn, A_1_Joint=float(np.radians(a1)), B_1_Joint=float(np.radians(b1))),

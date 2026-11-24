@@ -1,5 +1,5 @@
 # ============================================================
-# 掃描的 CAD（mesh）-> 物體座標的 PLY，給 contact 生成用
+# 掃描的 CAD（mesh）-> 物體座標的 PLY，給接觸點生成用
 # （從 Three_jaw_clamp/python/point_cloud/asset_to_object_ply.py；拿掉 USD 讀寫，這個流程的輸入一律是 scan2cad 的 STL）
 #
 # 物體座標：原點在物體底面中心（包圍盒 x/y 中心、z 最低點）、z 朝上、單位 m。

@@ -165,7 +165,7 @@ def step_contacts(name, args, paths, info, redo=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="掃描的 CAD -> 2048 點點雲 -> 接觸區域（N5K3）")
+    ap = argparse.ArgumentParser(description="掃描的 CAD -> 2048 點點雲 -> 接觸區域生成（N5K3）")
     ap.add_argument("name", help="物體名稱（objects/<名稱>/、contact_regions/multi_contact/<名稱>/；英數底線）")
     ap.add_argument("--scan2cad", metavar="RUN", required=True,
                     help="scan2cad 的 run 資料夾：用它的 cad/object_cad_mm.stl（mm，自動換成 m）")

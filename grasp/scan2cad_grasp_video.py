@@ -166,7 +166,7 @@ def main():
     z0 = np.mean([v[2] for v in list(track.values())[:5]])
     overlay = V.fit(np.array(Image.open(os.path.join(gdir, "plan.png")).convert("RGB")), 640, 360, (255, 255, 255))
     log_lines, phase, ev_i = [], "", 0
-    title = "FR3 三爪手臂 · 掃描得到的 CAD + 接觸點 · ADAPT 夾取（同一個模擬世界，物體沒重放）"
+    title = "FR3 三爪手臂 · 掃描得到的 CAD + 接觸點生成 · ADAPT 夾取（同一個模擬世界，物體沒重放）"
 
     def compose(fr, note=None):
         cv = np.full((V.H, V.W, 3), V.BG, np.uint8)
