@@ -5,9 +5,7 @@
 #       region_ids_per_point ...，欄位見 load_contact_npz()）
 # 輸出：依分數排序的夾取候選（接近方向、三爪模式、手腕滾轉、三指接觸點）
 #
-# 為什麼是純 numpy：同一份規劃可以離線跑（python python/point_cloud/npz_grasp_planner.py ...，
-#   以及 tests/test_npz_grasp_planner.py），也會被 Isaac Sim 腳本
-#   （fr3_npz_grasp_test.py、fr3_npz_contact_pick.py）用 exec 載入，兩邊算出來的結果一樣。
+# 純 numpy：scan2cad_grasp.py / scan2cad_grasp_video.py 用 exec 載入（不需要 Isaac Sim 環境）。
 #
 # 座標約定：
 #   - 規劃用的點雲 P 一律是「世界方向、相對物體原點」(m)，z 朝上（桌面在下）。
@@ -35,18 +33,12 @@
 #   每一指都在摩擦錐內、接觸點不能太貼桌面、物體不能頂到手掌、（spread）三指推的方向要能互相抵銷、
 #   （symmetric / spread）三個推力的作用線要差不多交在一點（力偶臂，見 TORQUE_MAX_ARM）。
 #
-# 方法 (mode，舊名稱仍可用，見 MODE_ALIASES)：
-#   npz_region     區域優先（舊 region）     npz_region_raw  照區域夾取（舊 direct）
-#   npz_score      分數優先（舊 npz）        no_npz          不看 npz，只看幾何（舊 geometry）
-#   （fr3_npz_contact_pick.py 另有 mesh_topdown = 舊 contact_point，不用 npz、用 mesh 由上往下夾）
+# 方法 (mode)：
+#   npz_region  區域優先（手指落在 npz 候選區域）     no_npz  不看 npz，只看幾何（區域都不行時的備案）
 #
 # 已知限制：手掌用圓盤近似；不檢查桌面以外的障礙物（旁邊的物體），也不檢查手臂 IK
-#   可不可達——那部分由 fr3_npz_contact_pick.py 處理（Lula IK、手臂碰撞球 vs 旁邊物體、RMPflow）。
+#   可不可達——那部分由 scan2cad_grasp.py 處理（FR3 DH + DLS IK）。
 #   沒有做真正的力封閉 (force-closure) 最佳化，摩擦錐 + 重心偏差是近似。
-#
-# 離線用法：
-#   python python/point_cloud/npz_grasp_planner.py contact_regions/cubemedium_contact_regions.npz \
-#       --box 0.08 0.08 0.08 --base -0.566 -0.073 -0.195 --plot /tmp/plan.png
 # ============================================================
 
 import os
@@ -76,7 +68,7 @@ AZIMUTH_STEP_DEG = 30.0           # 傾斜接近時，水平方位每隔幾度�
 ROLL_STEP_DEG = 10.0              # 手腕滾轉（C 指方位）每隔幾度取一個
 SYM_CENTER_RING = 0.006           # 三指對稱：夾爪中心除了輪廓中心，再試周圍一圈這麼遠的 6 個點 (m)
 PAR_LATERAL_OFFSETS = (-0.010, -0.005, 0.0, 0.005, 0.010)   # 兩指對一指：沿側向平移的候選 (m)
-REGION_TARGETED = True            # "region" / "direct"：另外做三區域定向搜尋（接觸平面通過三個區域、三指各對準一個區域，
+REGION_TARGETED = True            # "npz_region"：另外做三區域定向搜尋（接觸平面通過三個區域、三指各對準一個區域，
                                   #   A/B 用 spread 各自轉到對準的角度，見 _spread_targets），一般格點很少剛好讓三指各落在一個區域
 REGION_SAMPLE_POINTS = 6          # 定向搜尋每個區域取幾個點（決定接觸平面；組合數 = 這個數的三次方）
 REGION_FIT_MAX_POINTS = 16        # 定向搜尋：A/B 對準區域時，每個區域在接觸平面上最多看幾個點（太多就等距抽；
@@ -180,53 +172,19 @@ TOPK_BACKUP = 2                         # 區域方法：前 top_k 個至少留�
 CURL_MAX_CHECKS = 400                   # 挑候選時最多模擬幾個（太多都不行就停，用已經挑到的）
 
 # ---- 評分權重 ----
-#   "npz"      ：用模型的 contact score / region（要測的方法）
-#   "geometry" ：完全不看模型輸出，只看幾何與安全（對照組，用來比較模型有沒有幫助）
-# 方法名稱（舊名稱 region / direct / npz / geometry 仍然可以用，見 MODE_ALIASES）
+#   "no_npz"：完全不看模型輸出，只看幾何與安全（區域方法找不到時的備案）
 WEIGHTS = {
-    "npz_score": {"score": 1.0, "min_score": 0.5, "region": 0.3, "edge": 1.5, "friction": 0.3,
-            "com": 0.5, "orient": 0.2, "tilt": 0.2, "side": 0.3, "cradle": 1.0},
     "no_npz": {"score": 0.0, "min_score": 0.0, "region": 0.0, "edge": 1.5, "friction": 0.3,
                  "com": 0.5, "orient": 0.2, "tilt": 0.2, "side": 0.3, "cradle": 1.0},
     # "npz_region"：以 npz 的候選區域 (region) 為準——候選依「手指落在幾個不同區域」排序
     #   （3 個 > 2 個 > 1 個；一個都沒有的不要），同樣區域數裡再比分數與安全性
     "npz_region": {"score": 0.5, "min_score": 0.0, "region": 1.0, "edge": 0.5, "friction": 0.3,
                "com": 0.3, "orient": 0.2, "tilt": 0.2, "side": 0.3, "cradle": 1.0},
-    # "npz_region_raw"：直接用 npz 的接觸點（區域）夾——跟 "npz_region" 一樣讓手指盡量落在不同區域，但只擋
-    #   DIRECT_REQUIRED_CHECKS 這幾條（碰不到 / 行程不夠 / 手掌撞桌 / 三指推不住）；會滑、會碰桌、太寬、太低都照夾，
-    #   只在候選的 violations 記下「預期會出什麼問題」，用來看照 npz 夾起來的實際狀況
-    "npz_region_raw": {"score": 0.5, "min_score": 0.0, "region": 1.0, "edge": 0.3, "friction": 0.2,
-               "com": 0.3, "orient": 0.2, "tilt": 0.2, "side": 0.1, "cradle": 0.5},
-}
-DIRECT_REQUIRED_CHECKS = ("found", "stroke", "palm_table", "balance")
-REGION_MODES = ("npz_region", "npz_region_raw")      # 依「手指落在幾個不同區域」排序的模式
-MODE_ALIASES = {"region": "npz_region", "direct": "npz_region_raw", "npz": "npz_score", "geometry": "no_npz"}
-
-
-def canonical_mode(mode):
-    """舊方法名稱 -> 新名稱（region -> npz_region ...）；不認得的原樣回傳"""
-    return MODE_ALIASES.get(mode, mode) if isinstance(mode, str) else mode
-
-# 硬性限制的名稱（區域可行性報告用）
-CHECK_NAMES = {
-    "found": "指墊碰不到物體（閉合線上沒有輪廓）",
-    "stroke": "指墊行程不夠（物體太細，或太寬張開時就壓到）",
-    "width": "兩指對一指的寬度超過上限",
-    "friction": "閉合方向超出摩擦錐（斜推會滑掉）",
-    "height": "接觸點太貼桌面（指尖碰不到這麼低）",
-    "finger_table": "手指會撞桌",
-    "palm_table": "手掌會撞桌",
-    "balance": "三指閉合方向不夠對向（推不住物體）",
-    "torque": "三指推力的作用線沒有交在一點（力偶臂太大，夾緊時物體會在指間轉掉）",
-    "com_z": "夾的高度離重心太遠（高的物體夾在頂端，一抬就繞著手指轉倒）",
-    "squeeze": "接觸點在物體最寬處上方（指尖往下壓，夾緊時物體會被往下擠出去）",
-    "com": "三指中心離重心太遠（重物抬起時會在指間轉、滑掉；max_com_off 有給才檢查）",
-    "curl": "手指下降 / 捲進去時先撞到物體別處（根部指節先碰到，或指尖碰不到規劃的接觸點）",
 }
 
 
 # ------------------------------------------------------------
-# 1. 讀檔、對齊物體尺寸
+# 1. 讀檔
 # ------------------------------------------------------------
 def load_contact_npz(path):
     """讀模型輸出的接觸區域 npz，回傳 dict：
@@ -253,22 +211,6 @@ def load_contact_npz(path):
     thr = float(d["applied_threshold"]) if "applied_threshold" in d.files else None
     return dict(points=pts, normals=nrm, scores=scores, region_ids=rid, num_regions=num,
                 threshold=thr, source=str(path))
-
-
-def fit_to_box(cloud, box_min, box_max):
-    """npz 點雲（物體自身座標、軸對齊）的包圍盒各軸分別縮放到 [box_min, box_max]。
-    尺寸以場景為準（目前場景的 Cube 跟模擬資料一樣是 8 cm 正方體，比例 1:1；
-    換成別的尺寸的物體時才會真的縮放），分數 / 區域照 npz。法向量用縮放的反矩陣轉換（非等比縮放時才會垂直於新表面）。"""
-    P = cloud["points"]
-    lo, hi = P.min(axis=0), P.max(axis=0)
-    box_min, box_max = np.asarray(box_min, dtype=float), np.asarray(box_max, dtype=float)
-    scale = (box_max - box_min) / np.maximum(hi - lo, 1e-9)
-    out = dict(cloud)
-    out["points"] = (P - (lo + hi) / 2.0) * scale + (box_min + box_max) / 2.0
-    n = cloud["normals"] / scale
-    out["normals"] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-    out["fit_scale"] = scale
-    return out
 
 
 # ------------------------------------------------------------
@@ -485,7 +427,7 @@ def _first_touch_batch(Q, ref, D, NL, lat, half_width=None, tol=None):
 
 
 def _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, mode, offset, thetas, gripper, table_z,
-              base_rel, weights, friction, detail=False, required=None, spread=None, max_com_off=None):
+              base_rel, weights, friction, detail=False, spread=None, max_com_off=None):
     """在一個接觸平面上，對一組滾轉角評分。回傳 dict（陣列長度 = len(thetas)）。
     mode = "symmetric" / "parallel" / "spread"（A/B 張開角度 spread = (A_1 度, B_1 度)，可以每列不同）；
     offset：對稱 / 任意張開 = 夾爪中心相對輪廓中心的平移（(2,) 或每列 (R,2)），兩指對一指 = 側向平移（純量或每列 (R,)）"""
@@ -546,7 +488,7 @@ def _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, mode, offset, thetas, grip
     cone = np.arctan(friction * FRICTION_SAFETY)
     fr_ang = np.arccos(np.clip(np.einsum("rfk,rfk->rf", D3, -normal), -1.0, 1.0))
 
-    # ---- 硬性限制（名稱見 CHECK_NAMES）----
+    # ---- 硬性限制 ----
     width = radius[:, 0] + (radius[:, 1] + radius[:, 2]) / 2.0
     start = center3[:, None, :] - D3 * open_r[:, :, None] + NL3 * lat[:, :, None]
     lowest = np.minimum(start[:, :, 2], contact[:, :, 2]) + a[2] * g["tip_extra"]
@@ -573,7 +515,7 @@ def _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, mode, offset, thetas, grip
     checks["com_z"] = np.nan_to_num(np.abs(contact[:, :, 2].mean(axis=1) - ctx["com"][2]), nan=np.inf) <= MAX_COM_Z_OFF
     checks["com"] = (np.nan_to_num(com_off, nan=np.inf) <= max_com_off if max_com_off is not None
                      else np.ones(R, dtype=bool))
-    ok = np.logical_and.reduce([checks[k] for k in (required or checks)])
+    ok = np.logical_and.reduce(list(checks.values()))
 
     # ---- 評分 ----
     w = weights
@@ -927,25 +869,23 @@ def finger_curl(ctx, ev, a, row=0):
     return out
 
 
-def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_score", approaches=None,
-                modes=("symmetric", "parallel", "spread"), top_k=8, friction=None, ctx=None, quiet=True,
-                report=None, min_regions=None, max_tilt_deg=None, max_com_off=None):
+def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_region", approaches=None,
+                modes=("symmetric", "parallel", "spread"), top_k=8, friction=None, ctx=None,
+                min_regions=None, max_tilt_deg=None, max_com_off=None):
     """回傳依分數排序的夾取候選 list（最多 top_k 個、彼此不重複）。
     cloud     : points/normals/scores/region_ids，世界方向、相對物體原點
     gripper   : 夾爪幾何（缺的欄位用 DEFAULT_GRIPPER）；gripper["by_mode"] = {指型: 該指型自己的幾何} 會蓋過
                 共用的值（各指型實測的 pad_depth / open_radius 不一樣，例如 spread 43 mm、其他 51 mm）
     table_z   : 桌面高度（相對物體原點）；None = 點雲最低點
     base_rel  : 手臂基座位置（相對物體原點），用來偏好「C 從手臂那側往外推」、從手臂這側接近
-    mode      : 方法，見 WEIGHTS 上面的說明（"npz_region" / "npz_region_raw" / "npz_score" / "no_npz"；舊名稱也可以）
+    mode      : 方法，"npz_region" / "no_npz"（見 WEIGHTS），或直接給權重 dict
     approaches: 只試這些接近方向（None = approach_directions() 全部）
     modes     : 夾爪指型："symmetric"（三指 120 度）、"parallel"（A/B 併排對 C）、"spread"（A/B 任意張開角度，
                 見 SPREAD_TABLE；一般格點只試 GENERIC_SPREAD_DEG，區域方法的定向搜尋會讓 A、B 各自轉到對準區域）
-    report    : 給一個 dict 的話，會填入每個候選區域的可行性統計（見 format_region_report()）
     min_regions: 區域方法：三指至少要落在幾個不同區域（3 = 三指各一個區域）；None = 1
     max_tilt_deg: 接近方向傾斜（0 = 正上方）超過這個角度的不試（重物用）；None = 不限
     max_com_off: 三指中心離重心超過物體尺寸這個比例的不要（重物用，檢查名稱 "com"）；None = 不限
     每個候選的欄位見 _build_plan()。"""
-    mode = canonical_mode(mode)
     friction = FRICTION if friction is None else friction
     gripper = dict(gripper or {})
     by_mode = gripper.pop("by_mode", None) or {}
@@ -957,14 +897,11 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
         over = by_mode.get(m) or {}
         gm[m] = dict(g, **{k: v for k, v in over.items() if k != "lateral"})
         gm[m]["lateral"] = dict(g["lateral"], **over.get("lateral", {}))
-    region_mode = mode in REGION_MODES
-    required = DIRECT_REQUIRED_CHECKS if mode == "npz_region_raw" else None
+    region_mode = mode == "npz_region"
     weights = WEIGHTS[mode] if isinstance(mode, str) else mode
     ctx = ctx or prepare_cloud(cloud)
-    nreg = ctx["onehot"].shape[1]
     has_region = ctx["onehot"].sum(axis=0) > 0
     reg_centers = (ctx["onehot"].T @ ctx["P"]) / np.maximum(ctx["onehot"].sum(axis=0), 1.0)[:, None]
-    stats = {r: {"hit": 0, "ok": 0, "fail": {k: 0 for k in CHECK_NAMES}} for r in range(nreg) if has_region[r]}
     P = ctx["P"]
     if table_z is None:
         table_z = float(np.percentile(P[:, 2], 0.5))
@@ -1004,7 +941,7 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
             return
         a, e1, e2, s_c, idx, Q, Qc = slices[key]
         ev = _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, m, off, ths, gm[m],
-                       table_z, base_rel, weights, friction, required=required, spread=spread,
+                       table_z, base_rel, weights, friction, spread=spread,
                        max_com_off=max_com_off)
         off_rows = np.asarray(off, dtype=float)
         per_row = off_rows.ndim == 2 or (m == "parallel" and off_rows.ndim == 1)
@@ -1013,12 +950,6 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
             sp = None if spread is None else (float(np.broadcast_to(spread[0], (len(ths),))[r]),
                                               float(np.broadcast_to(spread[1], (len(ths),))[r]))
             rows.append((float(ev["total"][r]), key, depth, m, o, float(ths[r]), int(ev["n_regions"][r]), sp))
-        for rid, st in stats.items():
-            hit = (ev["region"] == rid).any(axis=1)
-            st["hit"] += int(hit.sum())
-            st["ok"] += int((hit & ev["ok"]).sum())
-            for k, v in ev["checks"].items():
-                st["fail"][k] += int((hit & ~v).sum())
 
     for ai, a in enumerate(approaches):
         a = _unit(a)
@@ -1045,7 +976,6 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
                 else:
                     collect((ai, depth), depth, m, off_b, th_b)
 
-    n_targeted = 0
     if region_mode and REGION_TARGETED:
         # 三區域定向搜尋：接觸平面通過三個不同區域裡的點，三指的指墊中線各自通過自己那個區域裡的點，
         #   A / B 用 spread 各自轉到對準的角度（_spread_targets；三指對稱、兩指對一指都是它的特例）
@@ -1057,7 +987,6 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
             sl = make_slice(("t", ti), a, s_c)
             if sl is None or "spread" not in modes:
                 continue
-            n_targeted += 1
             _, e1, e2, _, idx, Q, _ = sl
             Bp = np.stack([e1, e2], axis=1)
             T2 = T @ Bp
@@ -1085,14 +1014,10 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
         rows.sort(key=lambda t: (-t[6], -t[0]))
     else:
         rows.sort(key=lambda t: -t[0])
-    if report is not None:
-        report.update(regions=stats, n_feasible=len(rows), centers=reg_centers, n_targeted=n_targeted,
-                      min_regions=min_regions, best_n_regions=max((r[6] for r in rows), default=0),
-                      n_by_layout={m: sum(r[3] == m for r in rows) for m in modes})
 
     picked, details = [], []
     curl_on = CURL_CHECK and curl_model() is not None
-    n_curl, n_curl_fail = 0, 0
+    n_curl = 0
     best_n = rows[0][6] if rows else 0
     has_backup = region_mode and any(r[6] < best_n for r in rows)
 
@@ -1121,14 +1046,14 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
 
     def try_pick(i, row):
         """相似的跳過；通過手指捲進去模擬就收進 picked。回傳 False = 模擬次數用完"""
-        nonlocal n_curl, n_curl_fail
+        nonlocal n_curl
         if similar_to_picked(row):
             return True
         _, key, depth, m, off, th, _, sp = row
         a, e1, e2, s_c, idx, Q, Qc = slices[key]
         spread = None if sp is None else (np.array([sp[0]]), np.array([sp[1]]))
         ev = _evaluate(ctx, a, e1, e2, s_c, depth, idx, Q, Qc, m, off, np.array([th]), gm[m],
-                       table_z, base_rel, weights, friction, detail=True, required=required, spread=spread,
+                       table_z, base_rel, weights, friction, detail=True, spread=spread,
                        max_com_off=max_com_off)
         curl = None
         if curl_on:
@@ -1137,9 +1062,7 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
             n_curl += 1
             curl = finger_curl(ctx, ev, a)
             if curl is not None and not all(v["ok"] for v in curl.values()):
-                n_curl_fail += 1
-                if mode != "npz_region_raw":          # 照區域夾取：照樣夾，只記在 violations
-                    return True
+                return True
         picked.append((i, row))
         details.append((ev, curl))
         return True
@@ -1158,8 +1081,6 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
     order = sorted(range(len(picked)), key=lambda j: picked[j][0])   # 維持原本的排序（區域數多的在前）
     picked = [picked[j][1] for j in order]
     details = [details[j] for j in order]
-    if report is not None:
-        report.update(curl_checked=n_curl, curl_failed=n_curl_fail)
 
     plans = []
     for row, (ev, curl) in zip(picked, details):
@@ -1170,9 +1091,6 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
         if curl is not None and not all(v["ok"] for v in curl.values()):
             plan["violations"].append("curl")
         plans.append(plan)
-    if not quiet:
-        print(f"[npz 規劃] 接近方向 {len(approaches)} 個、接觸平面 {len(slices)} 個"
-              f"（其中三區域定向 {n_targeted} 個），可行候選 {len(rows)} 個，取前 {len(plans)} 個")
     return plans
 
 
@@ -1211,164 +1129,3 @@ def _build_plan(ev, a, e1, e2, depth, mode, theta, weights, gripper, table_z, sp
         name = "三指對稱（間隔 120 度）" if mode == "symmetric" else "兩指對一指（A/B 併排對 C）"
     plan["layout"] = name + f"，{kind}接近"
     return plan
-
-
-# ------------------------------------------------------------
-# 4. 報告
-# ------------------------------------------------------------
-def describe_cloud(cloud):
-    """點雲 / 區域摘要（多行字串）"""
-    P, S, rid = cloud["points"], cloud["scores"], cloud["region_ids"]
-    lines = [f"點數 {len(P)}，範圍 x {np.ptp(P[:, 0])*1000:.1f} / y {np.ptp(P[:, 1])*1000:.1f} / "
-             f"z {np.ptp(P[:, 2])*1000:.1f} mm，contact score {S.min():.2f}~{S.max():.2f}"
-             + (f"，門檻 {cloud['threshold']:.2f} 以上 {int((S >= cloud['threshold']).sum())} 點"
-                if cloud.get("threshold") is not None else "")]
-    for r in range(cloud.get("num_regions", 0)):
-        m = rid == r
-        if not m.any():
-            continue
-        c = P[m].mean(axis=0)
-        n = _unit(cloud["normals"][m].mean(axis=0))
-        spread = 1.0 - float(np.linalg.norm(cloud["normals"][m].mean(axis=0)))
-        lines.append(f"  區域 {r}: {int(m.sum())} 點，中心 ({c[0]*1000:+.0f}, {c[1]*1000:+.0f}, "
-                     f"{c[2]*1000:+.0f}) mm，平均法向量 ({n[0]:+.2f}, {n[1]:+.2f}, {n[2]:+.2f})，"
-                     f"平均分數 {S[m].mean():.2f}"
-                     + ("，跨在邊/角上（法向量不一致）" if spread > 0.1 else ""))
-    return "\n".join(lines)
-
-
-def format_region_report(report, cloud=None):
-    """plan_grasps(report=...) 的區域可行性統計 -> 多行字串：每個候選區域有多少姿態能讓手指
-    落在那裡、其中多少個全部條件都過、沒過的話主要被哪一條擋掉"""
-    lines = []
-    for rid, st in report.get("regions", {}).items():
-        head = f"  區域 {rid}"
-        if cloud is not None:
-            m = cloud["region_ids"] == rid
-            c = cloud["points"][m].mean(axis=0)
-            head += (f"（{int(m.sum())} 點，中心離桌面 {(c[2] - cloud['points'][:, 2].min())*1000:.0f} mm）")
-        if st["hit"] == 0:
-            lines.append(f"{head}：沒有任何夾取姿態能讓手指落在這裡（接觸片碰不到這個區域）")
-            continue
-        fails = sorted(((v, k) for k, v in st["fail"].items() if v > 0), reverse=True)
-        why = "，".join(f"{CHECK_NAMES[k]} {v / st['hit'] * 100:.0f}%" for v, k in fails[:3])
-        lines.append(f"{head}：手指落在這裡的姿態 {st['hit']} 個，可行 {st['ok']} 個"
-                     + (f"；被擋掉的原因 {why}" if fails else ""))
-    n = report.get("best_n_regions", 0)
-    lines.append(f"  -> 可行候選最多同時用到 {n} 個區域" if n else "  -> 沒有任何可行候選用得到 npz 的區域")
-    if report.get("curl_checked"):
-        lines.append(f"  -> 手指捲進去的模擬：挑候選時模擬了 {report['curl_checked']} 個，"
-                     f"{report['curl_failed']} 個不行（{CHECK_NAMES['curl']}）")
-    return "\n".join(lines)
-
-
-def format_plan(plan, rank=None, origin=None):
-    """候選的多行說明；origin 給的話接觸點改印世界座標"""
-    o = np.zeros(3) if origin is None else np.asarray(origin, dtype=float)
-    a = plan["approach"]
-    head = f"#{rank} " if rank is not None else ""
-    lines = [f"{head}{plan['layout']}，分數 {plan['score']:+.3f}",
-             f"    接近方向 ({a[0]:+.2f}, {a[1]:+.2f}, {a[2]:+.2f})，方位 {plan['azimuth_deg']:+.0f} 度，"
-             f"接觸平面深度 {plan['depth']*1000:.0f} mm，滾轉 {plan['roll_deg']:.0f} 度"
-             + (f"，夾取寬度 {plan['width']*1000:.0f} mm" if plan["mode"] == "parallel"
-                else f"，力偶臂 {plan.get('torque_arm', 0.0)*1000:.1f} mm")]
-    for f in FINGERS:
-        c = plan["contacts"][f] + o
-        reg = plan["regions"][f]
-        lines.append(f"    {f} 指: ({c[0]:+.4f}, {c[1]:+.4f}, {c[2]:+.4f})  score {plan['scores'][f]:.2f}"
-                     f"  區域 {'-' if reg < 0 else reg}  邊緣 {plan['edge'][f]:.2f}"
-                     f"  摩擦角 {plan['friction_deg'][f]:.0f} 度  離中心 {plan['radius'][f]*1000:.0f} mm")
-    if plan.get("curl"):
-        kind = {"link_3": "指尖先碰到", "link_2": "根部指節先碰到", "descend": "下降時就撞到", None: "都沒碰到"}
-        lines.append("    手指捲進去: " + "，".join(
-            f"{f} {kind[v['first']]}" + (f"、指尖離接觸點 {v['tip_err']*1000:.0f} mm" if v["tip"] else "、指尖碰不到")
-            for f, v in plan["curl"].items()))
-    if plan.get("violations"):
-        lines.append("    預期問題: " + "、".join(CHECK_NAMES[k] for k in plan["violations"]))
-    lines.append("    分項: " + "，".join(f"{k} {v:+.2f}" for k, v in plan["terms"].items()))
-    return "\n".join(lines)
-
-
-def plot_plans(cloud, plans, path, title=""):
-    """離線檢查用：點雲（顏色 = 平滑後的 contact score）、候選區域、前幾名的接觸點與接近方向"""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    P = cloud["points"] * 1000.0
-    Ss = smooth_scores(cloud["points"], cloud["scores"])
-    show = plans[:3]
-    fig = plt.figure(figsize=(5.2 * max(len(show), 1), 5.4))
-    finger_color = {"C": "#d62728", "A": "#2ca02c", "B": "#1f77b4"}
-    for i, plan in enumerate(show or [None]):
-        ax = fig.add_subplot(1, max(len(show), 1), i + 1, projection="3d")
-        sc = ax.scatter(P[:, 0], P[:, 1], P[:, 2], c=Ss, cmap="Purples", vmin=0, vmax=1, s=4, alpha=0.7)
-        m = cloud["region_ids"] >= 0
-        ax.scatter(P[m, 0], P[m, 1], P[m, 2], facecolors="none", edgecolors="#ff7f0e", s=14,
-                   linewidths=0.6, label="npz region")
-        if plan is not None:
-            for f in FINGERS:
-                c = plan["contacts"][f] * 1000.0
-                d = plan["close_dirs"][f] * 25.0
-                ax.scatter(*c, color=finger_color[f], s=70, edgecolors="white", linewidths=1.5,
-                           label=f"finger {f}")
-                ax.quiver(*(c - d), *d, color=finger_color[f], linewidth=2)
-                ax.text(*(c - 1.6 * d), f, fontsize=9, color="black")
-            ctr = plan["center"] * 1000.0
-            av = plan["approach"] * 60.0
-            ax.quiver(*(ctr - av), *av, color="black", linewidth=1.5, arrow_length_ratio=0.15)
-            ax.set_title(f"#{i + 1} {plan['mode']} tilt {plan['tilt_deg']:.0f}° "
-                         f"az {plan['azimuth_deg']:+.0f}°\nscore {plan['score']:+.2f}", fontsize=9)
-        ax.set_xlabel("x (mm)")
-        ax.set_ylabel("y (mm)")
-        ax.set_zlabel("z (mm)")
-        ax.set_box_aspect(np.ptp(P, axis=0) + 1e-6)
-        if i == 0:
-            ax.legend(loc="upper left", fontsize=7)
-    fig.colorbar(sc, ax=fig.axes, shrink=0.6, label="smoothed contact score")
-    if title:
-        fig.suptitle(title, fontsize=10)
-    fig.savefig(path, dpi=130)
-    plt.close(fig)
-
-
-# ------------------------------------------------------------
-# 5. 命令列
-# ------------------------------------------------------------
-def _main():
-    import argparse
-    import time
-    ap = argparse.ArgumentParser(description="接觸區域 npz -> 三指夾取候選（離線）")
-    ap.add_argument("npz")
-    ap.add_argument("--box", type=float, nargs=3, metavar=("X", "Y", "Z"),
-                    help="物體實際尺寸 (m)，點雲各軸縮放成這個大小（場景 Cube = 0.08 0.08 0.08）")
-    ap.add_argument("--base", type=float, nargs=3, metavar=("X", "Y", "Z"),
-                    help="手臂基座相對物體原點的位置 (m)（0918demo.usd 的 Cube = -0.566 -0.073 -0.195）")
-    ap.add_argument("--mode", default="npz_score", choices=sorted(WEIGHTS) + sorted(MODE_ALIASES))
-    ap.add_argument("--friction", type=float, default=FRICTION)
-    ap.add_argument("--top", type=int, default=5)
-    ap.add_argument("--plot", help="輸出圖檔路徑 (png)")
-    args = ap.parse_args()
-
-    cloud = load_contact_npz(args.npz)
-    if args.box:
-        half = np.asarray(args.box) / 2.0
-        cloud = fit_to_box(cloud, -half, half)
-    print(describe_cloud(cloud))
-    t0 = time.time()
-    report = {}
-    plans = plan_grasps(cloud, base_rel=args.base, mode=args.mode, top_k=args.top,
-                        friction=args.friction, quiet=False, report=report)
-    print("[npz 規劃] 候選區域可行性：\n" + format_region_report(report, cloud))
-    print(f"[npz 規劃] 耗時 {time.time() - t0:.2f} s")
-    if not plans:
-        print("[npz 規劃] 找不到可行的夾取（看看是不是夾爪幾何 / 摩擦係數太嚴格）")
-    for i, p in enumerate(plans):
-        print(format_plan(p, rank=i + 1))
-    if args.plot:
-        plot_plans(cloud, plans, args.plot, title=f"{args.npz}  mode={args.mode}")
-        print(f"[npz 規劃] 圖存到 {args.plot}")
-
-
-if __name__ == "__main__":
-    _main()
