@@ -10,16 +10,10 @@ requires-python = ">=3.10"
 dependencies = [
     "einops",
     "numpy",
-    "plotly",
     "scikit-learn",
     "scipy",
-    "tqdm",
     "trimesh",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src", "third_party"]
-
-[tool.pytest.ini_options]
-pythonpath = ["src", "third_party"]
-testpaths = ["tests"]

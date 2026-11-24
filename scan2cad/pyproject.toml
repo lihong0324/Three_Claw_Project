@@ -19,7 +19,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "matplotlib"]
 assets = ["usd-core"]          # scripts/fetch_assets.py
 
 [tool.setuptools]

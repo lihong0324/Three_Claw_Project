@@ -10,9 +10,7 @@
     "min_score": 0.3
   },
   "board": {
-    "family": "tag36h11",
     "tag_size_m": 0.05,
-    "tag_size_definition": "outer black boundary",
     "centers_m": {
       "0": [
         -0.17,
