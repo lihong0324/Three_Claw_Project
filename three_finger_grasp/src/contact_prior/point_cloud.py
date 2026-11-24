@@ -11,9 +11,6 @@ class PreparedPointCloud:
     normals: np.ndarray | None
     center: np.ndarray
 
-    def restore_points(self, centered_points: np.ndarray) -> np.ndarray:
-        return np.asarray(centered_points, dtype=np.float32) + self.center
-
 
 def prepare_point_cloud(
     points: np.ndarray,

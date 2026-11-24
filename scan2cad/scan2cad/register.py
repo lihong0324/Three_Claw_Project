@@ -200,7 +200,6 @@ def main():
     # averaged, but a visual hull overestimates the height of flat objects (a 6 mm phone carves to ~36 mm),
     # which made the start ~3x too large and outside the search bounds.  Start from both instead.
     s0s = [float(ext_m[2] / ext_n[2]), float(np.linalg.norm(ext_m[:2]) / np.linalg.norm(ext_n[:2]))]
-    s0 = float(np.median(s0s))
     c_n = (nb[0] + nb[1]) / 2
 
     def placed(yaw, s):

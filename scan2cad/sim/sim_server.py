@@ -16,7 +16,6 @@ import argparse
 import json
 import math
 import sys
-import time
 import traceback
 from pathlib import Path
 
@@ -76,7 +75,7 @@ def srgb_to_linear(c):
     return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 
 
-def preview_material(stage, path, color=None, texture=None, roughness=.7, uv_scale=1.0):
+def preview_material(stage, path, color=None, texture=None, roughness=.7):
     mat = UsdShade.Material.Define(stage, path)
     sh = UsdShade.Shader.Define(stage, path + "/Surface")
     sh.CreateIdAttr("UsdPreviewSurface")

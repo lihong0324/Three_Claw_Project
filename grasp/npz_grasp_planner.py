@@ -201,12 +201,6 @@ WEIGHTS = {
 DIRECT_REQUIRED_CHECKS = ("found", "stroke", "palm_table", "balance")
 REGION_MODES = ("npz_region", "npz_region_raw")      # 依「手指落在幾個不同區域」排序的模式
 MODE_ALIASES = {"region": "npz_region", "direct": "npz_region_raw", "npz": "npz_score", "geometry": "no_npz"}
-MODE_LABELS = {
-    "npz_region": "區域優先：手指落在 npz 候選區域，安全條件全部檢查",
-    "npz_region_raw": "照區域夾取：手指落在 npz 候選區域，只擋碰不到 / 行程不夠 / 手掌撞桌",
-    "npz_score": "分數優先：照模型的接觸分數挑，區域只當加分",
-    "no_npz": "不看 npz：只看幾何與安全（對照組）",
-}
 
 
 def canonical_mode(mode):
@@ -942,7 +936,7 @@ def plan_grasps(cloud, gripper=None, table_z=None, base_rel=None, mode="npz_scor
                 共用的值（各指型實測的 pad_depth / open_radius 不一樣，例如 spread 43 mm、其他 51 mm）
     table_z   : 桌面高度（相對物體原點）；None = 點雲最低點
     base_rel  : 手臂基座位置（相對物體原點），用來偏好「C 從手臂那側往外推」、從手臂這側接近
-    mode      : 方法，見 MODE_LABELS（"npz_region" / "npz_region_raw" / "npz_score" / "no_npz"；舊名稱也可以）
+    mode      : 方法，見 WEIGHTS 上面的說明（"npz_region" / "npz_region_raw" / "npz_score" / "no_npz"；舊名稱也可以）
     approaches: 只試這些接近方向（None = approach_directions() 全部）
     modes     : 夾爪指型："symmetric"（三指 120 度）、"parallel"（A/B 併排對 C）、"spread"（A/B 任意張開角度，
                 見 SPREAD_TABLE；一般格點只試 GENERIC_SPREAD_DEG，區域方法的定向搜尋會讓 A、B 各自轉到對準區域）

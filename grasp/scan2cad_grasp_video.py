@@ -69,7 +69,7 @@ def main():
     ap.add_argument("--short", action="store_true",
                     help="精簡版：scan2cad 影片只留掃描錄影（去掉最後的 5 TRELLIS、6 位姿、7 CAD 卡片），"
                          "不放 8、9 卡片，直接接 10 夾取 -> full_pipeline_short.mp4")
-    ap.add_argument("--trim-scan", action="store_true", help="scan2cad 影片去掉 5~7 卡片，但保留 8、9（--hull 版本預設）")
+    ap.add_argument("--trim-scan", action="store_true", help="scan2cad 影片去掉 5~7 卡片，但保留 8、9")
     args = ap.parse_args()
     run = os.path.abspath(os.path.expanduser(args.run))
     gdir = os.path.join(run, args.grasp_dir)
@@ -99,9 +99,6 @@ def main():
 
     # ---- 8：CAD -> 2048 點雲（convert_ply_to_npz）；--short 不放 8、9 ----
     pr = info["prepare"]
-    is_hull = pr.get("scan2cad", {}).get("source") == "visual_hull"
-    if is_hull:
-        args.trim_scan = True                          # TRELLIS 的卡片沒用到
     if not args.short:
         d = np.load(os.path.join(DATA, "objects", args.name, "points_2048.npz"))
         P0 = np.asarray(d["points"] if "points" in d.files else d[d.files[0]], float)
@@ -111,19 +108,15 @@ def main():
             mesh = mesh.simplify_quadric_decimation(face_count=20000)
         for k in range(FPS * 5):
             yaw = -60 + k * 360 / (FPS * 5)
-            c = (card("6  visual hull -> mesh -> 物體座標 -> 2048 點點雲（convert_ply_to_npz.py）；不用 TRELLIS",
-                      "4 mm 方塊（4 張遮罩切出來）-> 模糊 + marching cubes + 平滑，底部補到桌面；只有輪廓資訊：凹處是實心的")
-                 if is_hull else
-                 card("8  掃描的 CAD -> 物體座標 -> 2048 點點雲（convert_ply_to_npz.py）",
-                      "物體座標：底面中心為原點、z 朝上、公尺；法向量 = 三角形頂點順序（TRELLIS 的內殼 / 反面先用可見性清掉）"))
+            c = card("8  掃描的 CAD -> 物體座標 -> 2048 點點雲（convert_ply_to_npz.py）",
+                     "物體座標：底面中心為原點、z 朝上、公尺；法向量 = 三角形頂點順序（TRELLIS 的內殼 / 反面先用可見性清掉）")
             paste(c, V.fit(V.render_mesh(mesh, yaw=yaw), 760, 760, (38, 41, 47)), 60, 140)
             paste(c, V.fit(cloud_image(P0, None, size=760, yaw=yaw), 760, 760), 1000, 140)
-            V.text(c, (60, 920), f"visual hull mesh（{len(mesh.faces):,} 面，封閉）" if is_hull else
-                   f"CAD（{len(mesh.faces):,} 面顯示用）：內殼 / 看不到的面刪 {pr['faces_removed']:,}、翻正 {pr['faces_flipped']} 面", V.F_MID)
+            V.text(c, (60, 920), f"CAD（{len(mesh.faces):,} 面顯示用）：內殼 / 看不到的面刪 {pr['faces_removed']:,}、翻正 {pr['faces_flipped']} 面", V.F_MID)
             V.text(c, (1000, 920), f"2048 點、法向量朝外 {pr['points_outward'] * 100:.1f}%  ·  "
                                    f"{pr['size_m'][0] * 1000:.0f} x {pr['size_m'][1] * 1000:.0f} x {pr['size_m'][2] * 1000:.0f} mm", V.F_MID)
-            V.text(c, (60, 980), f"來源：{os.path.relpath(pr['source'], os.path.dirname(run))}" +
-                   ("" if is_hull else f"（輪廓 IoU {pr['scan2cad']['silhouette_iou']:.3f}）"),
+            V.text(c, (60, 980), f"來源：{os.path.relpath(pr['source'], os.path.dirname(run))}"
+                                 f"（輪廓 IoU {pr['scan2cad']['silhouette_iou']:.3f}）",
                    V.F_SMALL, (170, 170, 175))
             wr.put(c)
 
@@ -131,7 +124,7 @@ def main():
         # 夾法數用夾取時實際場景（基座位置、桌面高度）的規劃結果；object.json 的 check 是離線預設位置，數字會不一樣
         tried = {int(m.group(1)): m.group(2) for m in
                  (re.match(r"候選 (\d+)：\d+ 區，(\d+ 個夾法(?:，[^，]+)?)", s) for s in res["adapt_log"]) if m}
-        c = card(("7" if is_hull else "9") + "  接觸區域生成（infer_contacts.py：N5K3 = 5 組候選、每組最多 3 區）",
+        c = card("9  接觸區域生成（infer_contacts.py：N5K3 = 5 組候選、每組最多 3 區）",
                  "ADAPT：照 seed 順序，取第一組「>= 2 區、不放寬就有可達夾法」的候選（灰點 = 不屬於任何區域）")
         for k, cand in enumerate(man["candidates"][:5]):
             cl = ns["load_contact_npz"](os.path.join(cdir, cand["file"]))
@@ -196,8 +189,8 @@ def main():
             ev = events[ev_i]
             ev_i += 1
             if ev.get("phase"):
-                # 夾取錄影記的是 10（接在 scan2cad 的 1~7、卡片 8、9 後面；更舊的錄影是 6）；hull 版沒有 TRELLIS 的 5~7 -> 8
-                phase = re.sub(r"^(6|10) ", "8 " if is_hull else "10 ", ev["phase"])
+                # 夾取錄影記的是 10（接在 scan2cad 的 1~7、卡片 8、9 後面；更舊的錄影是 6）
+                phase = re.sub(r"^(6|10) ", "10 ", ev["phase"])
             if ev.get("text"):
                 log_lines.append(re.sub(r"^6 ", "", ev["text"]))
             if ev.get("hold_s", 0) > 0:
@@ -207,7 +200,7 @@ def main():
 
     # ---- 11：結果 ----
     r = res["result"]
-    c = card(("9" if is_hull else "11") + "  結果", "成功判斷用模擬真值（物體實際位置），夾取本身只用掃描估的 CAD / 位姿")
+    c = card("11  結果", "成功判斷用模擬真值（物體實際位置），夾取本身只用掃描估的 CAD / 位姿")
     if last is not None:
         paste(c, V.fit(last[60:780, 0:1280], 1120, 630), 40, 150)
     ok = r["success"]

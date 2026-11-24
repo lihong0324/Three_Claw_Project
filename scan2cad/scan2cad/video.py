@@ -77,7 +77,7 @@ class Writer:
 
 
 # ----------------------------------------------------------------------------- software turntable
-def render_mesh(mesh, yaw, size=720, elev=25.0, dims=None):
+def render_mesh(mesh, yaw, size=720, elev=25.0):
     V = np.asarray(mesh.vertices, float)
     F = np.asarray(mesh.faces)
     c = (V.min(0) + V.max(0)) / 2

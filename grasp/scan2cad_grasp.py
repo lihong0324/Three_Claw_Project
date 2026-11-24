@@ -18,7 +18,6 @@
 # ============================================================
 
 import argparse
-import glob
 import json
 import os
 import subprocess
@@ -69,7 +68,7 @@ def say(msg):
 # ------------------------------------------------------------
 def object_pose_from_scan(run, info):
     """物體座標（底面中心、z 朝上，跟接觸點 npz 一樣）在基座的 (原點, 旋轉)。只用掃描自己估的東西：
-    base_T_board（AprilTag 標定）、板座標的 mesh（對齊後的 CAD，或 --hull 時的 visual hull mesh）；object_cad_mm.stl 的原點 = CAD 底面中心、軸 = 板座標軸"""
+    base_T_board（AprilTag 標定）、板座標的 mesh（對齊後的 CAD）；object_cad_mm.stl 的原點 = CAD 底面中心、軸 = 板座標軸"""
     import trimesh
     B = np.asarray(json.load(open(os.path.join(run, "calib", "calibration.json")))["base_T_board"], float)
     sc = info["prepare"]["scan2cad"]

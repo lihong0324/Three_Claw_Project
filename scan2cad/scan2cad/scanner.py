@@ -81,9 +81,6 @@ class Robot:
             blob = buf.getvalue()
         self.call("annotate", blob, text=text, phase=phase, hold_s=hold_s, slot=slot)
 
-    def idle(self, seconds):
-        self.call("idle", seconds=seconds)
-
     def shutdown(self):
         return self.call("shutdown")[0]
 
@@ -130,7 +127,7 @@ class Scanner:
         pts.append(tuple(self.X[:3, 3]))
         return pts
 
-    def clearance_ok(self, q, strict=True):
+    def clearance_ok(self, q):
         """Crude collision check in the board frame: table plane + object keep-out cylinder."""
         if self.B is None:
             return True
@@ -265,7 +262,7 @@ class Scanner:
         for tid in self.board["centers_m"]:
             uv, _ = vz.project(vz.inv(cam_T_board), K, dist, vz.tag_corners_board(self.board, tid))
             cv2.polylines(vis, [uv.astype(int).reshape(-1, 1, 2)], True, (255, 0, 0), 3)
-        vis = vz.draw_tags(vis, dets_all[order.index(order[-1])] if False else dets_all[-1], K, dist, cam_T_board)
+        vis = vz.draw_tags(vis, dets_all[-1], K, dist, cam_T_board)
         R.annotate(f"校正完成  fx={K[0, 0]:.1f}  重投影 {ba_rmse:.2f}px  (藍框 = 由關節角+手眼推算)", vis, hold_s=2.0)
 
     def load_calibration(self, path):
@@ -520,8 +517,6 @@ class Scanner:
         r = 0.5 * float(np.linalg.norm(self.obj["hi"] - self.obj["lo"]))
         vfov = 2 * math.atan(self.size[1] / 2 / self.K[1, 1])
         d0 = float(np.clip(r / math.sin(s["fill"] * vfov / 2), s["min_distance_m"], s["max_distance_m"]))
-        base_dir = vz.inv(self.B)[:3, 3][:2] - c[:2]
-        phi0 = math.degrees(math.atan2(base_dir[1], base_dir[0]))
         corners = np.array([[x, y, z] for x in (self.obj["lo"][0], self.obj["hi"][0])
                             for y in (self.obj["lo"][1], self.obj["hi"][1]) for z in (0, self.obj["hi"][2])])
         plans = []
@@ -583,7 +578,6 @@ class Scanner:
         R = self.robot
         phase = "4 環繞拍攝 Capture"
         R.annotate(f"4 IK 規劃 {len(plans)} 個環繞視角並拍攝 (方位 {[round(p['azimuth_offset_deg']) for p in plans]}°)", phase=phase)
-        high = None
         views = []
         names = ["front", "left", "back", "right", "v4", "v5", "v6", "v7"]
         for i, p in enumerate(plans):
