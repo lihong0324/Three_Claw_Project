@@ -1,0 +1,458 @@
+{
+ "banana": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.44222330729166665,
+     "frac": 0.7039876302083333
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.526143425460505,
+    "pose_dR_deg": 0.16451649064086485,
+    "score": 0.8232246041297913,
+    "score_base": 0.8191487193107605,
+    "err": 0.6949464106416254,
+    "err_base": 0.6636002820861877,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 109.64000131934881,
+    "rise_base": 112.68999334424734,
+    "cand": 1,
+    "cand_base": 1,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.4605208333333333,
+     "frac": 0.7253352864583333
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.2740651463199939,
+    "pose_dR_deg": 0.5608023136816456,
+    "score": 0.8199416995048523,
+    "score_base": 0.8191487193107605,
+    "err": 0.6573528960974953,
+    "err_base": 0.6636002820861877,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 110.45000609010458,
+    "rise_base": 112.68999334424734,
+    "cand": 1,
+    "cand_base": 1,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   }
+  ]
+ },
+ "baseball": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.373974609375,
+     "frac": 0.633408203125
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.6638138121877447,
+    "pose_dR_deg": 91.86752450430866,
+    "score": 0.841028094291687,
+    "score_base": 0.8388981223106384,
+    "err": 0.5008303297890633,
+    "err_base": 0.7193179032563353,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 151.85000537894666,
+    "rise_base": 147.29999541305006,
+    "cand": 3,
+    "cand_base": 1,
+    "mode": "spread",
+    "mode_base": "parallel"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.4320562065972222,
+     "frac": 0.6835286458333333
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.21830519517393254,
+    "pose_dR_deg": 161.19962502451412,
+    "score": 0.8237356543540955,
+    "score_base": 0.8388981223106384,
+    "err": 0.6221164143429347,
+    "err_base": 0.7193179032563353,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 148.4299951698631,
+    "rise_base": 147.29999541305006,
+    "cand": 1,
+    "cand_base": 1,
+    "mode": "spread",
+    "mode_base": "parallel"
+   }
+  ]
+ },
+ "cookie_box": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.3507161458333333,
+     "frac": 0.5616341145833333
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.3409701790460333,
+    "pose_dR_deg": 0.11187134604970343,
+    "score": 0.7347208261489868,
+    "score_base": 0.734777569770813,
+    "err": 1.0324951587099314,
+    "err_base": 1.0022838918112282,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 136.78793543401883,
+    "rise_base": 135.38794153753446,
+    "cand": 4,
+    "cand_base": 4,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.41090386284722225,
+     "frac": 0.6677311197916667
+    },
+    "depth": {
+     "mean": 3.2552083333333335e-06,
+     "frac": 3.2552083333333335e-06
+    },
+    "pose_dt_mm": 0.564778109402727,
+    "pose_dR_deg": 0.12936563946820528,
+    "score": 0.7354803681373596,
+    "score_base": 0.734777569770813,
+    "err": 1.0166544629470455,
+    "err_base": 1.0022838918112282,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 136.56794959131406,
+    "rise_base": 135.38794153753446,
+    "cand": 4,
+    "cand_base": 4,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   }
+  ]
+ },
+ "mug": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.5359027777777777,
+     "frac": 0.799677734375
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.1289710709124065,
+    "pose_dR_deg": 0.7033452696611183,
+    "score": 0.6191532611846924,
+    "score_base": 0.6941753625869751,
+    "err": 0.8485426259222413,
+    "err_base": 0.9058561624240118,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 145.26000508340076,
+    "rise_base": 145.29000112088397,
+    "cand": 4,
+    "cand_base": 4,
+    "mode": "spread",
+    "mode_base": "spread"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.3902615017361111,
+     "frac": 0.71138671875
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.4341735120928386,
+    "pose_dR_deg": 1.946954020133659,
+    "score": 0.7022122144699097,
+    "score_base": 0.6941753625869751,
+    "err": 0.8421197245019941,
+    "err_base": 0.9058561624240118,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 144.3099964526482,
+    "rise_base": 145.29000112088397,
+    "cand": 4,
+    "cand_base": 4,
+    "mode": "spread",
+    "mode_base": "spread"
+   }
+  ]
+ },
+ "mustard_bottle": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.42055555555555557,
+     "frac": 0.6908984375
+    },
+    "depth": {
+     "mean": 3.2552083333333335e-06,
+     "frac": 3.2552083333333335e-06
+    },
+    "pose_dt_mm": 0.1675286632518676,
+    "pose_dR_deg": 0.354878895974047,
+    "score": 0.8124811053276062,
+    "score_base": 0.8129382133483887,
+    "err": 0.6921865258898549,
+    "err_base": 0.7031331786929801,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": false,
+    "rise": 133.46000015735626,
+    "rise_base": -67.98999942839146,
+    "cand": 2,
+    "cand_base": 2,
+    "mode": "spread",
+    "mode_base": "parallel"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.4822905815972222,
+     "frac": 0.715244140625
+    },
+    "depth": {
+     "mean": 3.2552083333333335e-06,
+     "frac": 3.2552083333333335e-06
+    },
+    "pose_dt_mm": 0.21098492840990332,
+    "pose_dR_deg": 0.4960976052431264,
+    "score": 0.8126509785652161,
+    "score_base": 0.8129382133483887,
+    "err": 0.7030868169804205,
+    "err_base": 0.7031331786929801,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": false,
+    "rise": 133.36999714374542,
+    "rise_base": -67.98999942839146,
+    "cand": 2,
+    "cand_base": 2,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   }
+  ]
+ },
+ "power_drill": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.5309255642361111,
+     "frac": 0.71251953125
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.24784693683586778,
+    "pose_dR_deg": 0.20191901906540327,
+    "score": 0.8011397123336792,
+    "score_base": 0.7997044920921326,
+    "err": 0.9047063471411304,
+    "err_base": 0.8809984912447467,
+    "contacts_identical": false,
+    "success": false,
+    "success_base": false,
+    "rise": 0.0,
+    "rise_base": 0.0,
+    "cand": 5,
+    "cand_base": 1,
+    "mode": "parallel",
+    "mode_base": "spread"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.47595052083333333,
+     "frac": 0.6856673177083333
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.12738498677153917,
+    "pose_dR_deg": 0.15673462616013087,
+    "score": 0.8000289797782898,
+    "score_base": 0.7997044920921326,
+    "err": 0.8696220428017332,
+    "err_base": 0.8809984912447467,
+    "contacts_identical": false,
+    "success": false,
+    "success_base": false,
+    "rise": 0.0,
+    "rise_base": 0.0,
+    "cand": 5,
+    "cand_base": 1,
+    "mode": "parallel",
+    "mode_base": "spread"
+   }
+  ]
+ },
+ "rubiks_cube": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.5023708767361111,
+     "frac": 0.7693782552083334
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.07693018842262603,
+    "pose_dR_deg": 0.1007408469292817,
+    "score": 0.8065752387046814,
+    "score_base": 0.8095405697822571,
+    "err": 0.7085472667422444,
+    "err_base": 0.7041734780968578,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 148.8100066781044,
+    "rise_base": 148.669995367527,
+    "cand": 3,
+    "cand_base": 2,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.42035264756944446,
+     "frac": 0.682822265625
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.13302915526358952,
+    "pose_dR_deg": 0.21674246168335232,
+    "score": 0.8064875602722168,
+    "score_base": 0.8095405697822571,
+    "err": 0.7105230160798872,
+    "err_base": 0.7041734780968578,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 148.96000176668167,
+    "rise_base": 148.669995367527,
+    "cand": 2,
+    "cand_base": 2,
+    "mode": "parallel",
+    "mode_base": "parallel"
+   }
+  ]
+ },
+ "soup_can": {
+  "scan2cad": [],
+  "sam6d": [
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r2",
+    "rgb": {
+     "mean": 0.48564778645833334,
+     "frac": 0.7722786458333334
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.06625656804662873,
+    "pose_dR_deg": 0.539592180970608,
+    "score": 0.7293155789375305,
+    "score_base": 0.7305670380592346,
+    "err": 0.5746354651306989,
+    "err_base": 0.5704945847726461,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 144.63000372052193,
+    "rise_base": 146.39999344944954,
+    "cand": 1,
+    "cand_base": 1,
+    "mode": "spread",
+    "mode_base": "spread"
+   },
+   {
+    "round": "/home/lihong/Desktop/Three_Claw_Project/runs/ctrl_s6_r3",
+    "rgb": {
+     "mean": 0.4536089409722222,
+     "frac": 0.7239322916666666
+    },
+    "depth": {
+     "mean": 0.0,
+     "frac": 0.0
+    },
+    "pose_dt_mm": 0.20699538992087071,
+    "pose_dR_deg": 0.4044859228187278,
+    "score": 0.7316341400146484,
+    "score_base": 0.7305670380592346,
+    "err": 0.5863574728919508,
+    "err_base": 0.5704945847726461,
+    "contacts_identical": false,
+    "success": true,
+    "success_base": true,
+    "rise": 143.4199996292591,
+    "rise_base": 146.39999344944954,
+    "cand": 1,
+    "cand_base": 1,
+    "mode": "spread",
+    "mode_base": "spread"
+   }
+  ]
+ }
+}

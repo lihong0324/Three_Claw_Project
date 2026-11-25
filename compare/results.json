@@ -1,0 +1,988 @@
+{
+ "banana": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 2.658693384020136,
+    "est_to_gt_p95_mm": 5.756859077248812,
+    "gt_to_est_mean_mm": 2.2970729079081855,
+    "gt_to_est_p95_mm": 6.10623990897236,
+    "center_err_mm": 4.897358813206448,
+    "size_err_mm": [
+     -4.619498301709712,
+     -2.315244105556544,
+     -6.07732830831155
+    ],
+    "gt_size_mm": [
+     174.6949744712959,
+     116.77563370103532,
+     40.78212946915373
+    ]
+   },
+   "silhouette_iou": 0.9002022210145096,
+   "grasp": {
+    "success": true,
+    "rise_mm": 144.48999520391226,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 2,
+    "mode": "parallel",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 46,
+    "trellis": 28,
+    "register": 83,
+    "trellis_runs": 1,
+    "contacts": 17,
+    "adapt": 11.8,
+    "total_wall": 233
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.7484491296824636,
+    "est_to_gt_p95_mm": 1.1679481054423266,
+    "gt_to_est_mean_mm": 0.7494488073668852,
+    "gt_to_est_p95_mm": 1.1690952257956249,
+    "center_err_mm": 1.1739042476936965,
+    "size_err_mm": [
+     0.09529008388542426,
+     -0.16473624365287431,
+     -0.09290316671892174
+    ],
+    "gt_size_mm": [
+     174.6574817705152,
+     116.84986780838923,
+     40.78212784958365
+    ]
+   },
+   "sam6d_score": 0.8146406412124634,
+   "sam6d_mask_iou": 0.819043321299639,
+   "grasp": {
+    "success": true,
+    "rise_mm": 113.1900018081069,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 27.1,
+    "N5K3": 12.4,
+    "ADAPT": 9.6,
+    "夾取": 25.6
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 1.0138741716125221,
+    "scene_camera_rot_err_deg": 0.0860137260561889
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.6498445777866504,
+    "est_to_gt_p95_mm": 1.0762382914397246,
+    "gt_to_est_mean_mm": 0.6499574964430647,
+    "gt_to_est_p95_mm": 1.0799401721039332,
+    "center_err_mm": 1.0614297177911247,
+    "size_err_mm": [
+     0.10792626857786258,
+     -0.1497643019431616,
+     -0.1521357917814714
+    ],
+    "gt_size_mm": [
+     174.65748177051515,
+     116.84986780838905,
+     40.782127849583624
+    ]
+   },
+   "sam6d_score": 0.818744421005249,
+   "sam6d_mask_iou": 0.8669642857142857,
+   "grasp": {
+    "success": true,
+    "rise_mm": 108.0799987539649,
+    "slip_mm": 0.3300011157989502,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 20.6,
+    "N5K3": 11.3,
+    "ADAPT": 9.1,
+    "夾取": 25.3
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.5249873258758602,
+    "scene_camera_rot_err_deg": 0.07586734539370954
+   }
+  }
+ },
+ "baseball": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 4.036401590815453,
+    "est_to_gt_p95_mm": 7.503959625387429,
+    "gt_to_est_mean_mm": 2.508553754306462,
+    "gt_to_est_p95_mm": 4.178452006492854,
+    "center_err_mm": 1.6468274116802069,
+    "size_err_mm": [
+     -4.297316196961498,
+     -2.876656721807383,
+     -4.5945483574215125
+    ],
+    "gt_size_mm": [
+     89.26194918493758,
+     89.45585660216894,
+     87.78381322860157
+    ]
+   },
+   "silhouette_iou": 0.9830775893524591,
+   "grasp": {
+    "success": true,
+    "rise_mm": 144.5400023367256,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 2,
+    "mode": "parallel",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 43,
+    "trellis": 33,
+    "register": 60,
+    "trellis_runs": 1,
+    "contacts": 18,
+    "adapt": 11.2,
+    "total_wall": 209
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.7104540803131434,
+    "est_to_gt_p95_mm": 1.126704543655373,
+    "gt_to_est_mean_mm": 0.7118290116569159,
+    "gt_to_est_p95_mm": 1.1298746612617112,
+    "center_err_mm": 0.9673506306794344,
+    "size_err_mm": [
+     0.04947588997739061,
+     0.07212376216139682,
+     -0.0018998604272429942
+    ],
+    "gt_size_mm": [
+     89.26933600348575,
+     89.46326347073827,
+     87.78382973708258
+    ]
+   },
+   "sam6d_score": 0.7719379663467407,
+   "sam6d_mask_iou": 0.8703883495145631,
+   "grasp": {
+    "success": true,
+    "rise_mm": 147.15000032447278,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 2,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 25.3,
+    "N5K3": 11.6,
+    "ADAPT": 15.2,
+    "夾取": 26.9
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.8565218729348911,
+    "scene_camera_rot_err_deg": 0.062138258365410946
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.8095777292169274,
+    "est_to_gt_p95_mm": 1.413321486766358,
+    "gt_to_est_mean_mm": 0.8109966575552575,
+    "gt_to_est_p95_mm": 1.4136530490146872,
+    "center_err_mm": 1.262945990783725,
+    "size_err_mm": [
+     -0.3157515708837044,
+     0.15955818811141942,
+     0.5653351921583727
+    ],
+    "gt_size_mm": [
+     89.26933600348563,
+     89.4632634707383,
+     87.78382973708257
+    ]
+   },
+   "sam6d_score": 0.8322042226791382,
+   "sam6d_mask_iou": 0.907767873385483,
+   "grasp": {
+    "success": true,
+    "rise_mm": 143.5599976684898,
+    "slip_mm": 1.7900019884109497,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 20.1,
+    "N5K3": 11.8,
+    "ADAPT": 7.1,
+    "夾取": 26.4
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.5292704147493812,
+    "scene_camera_rot_err_deg": 0.04860193286691847
+   }
+  }
+ },
+ "cookie_box": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 4.623672098002367,
+    "est_to_gt_p95_mm": 9.13019315117711,
+    "gt_to_est_mean_mm": 4.167032192958534,
+    "gt_to_est_p95_mm": 8.29045870459586,
+    "center_err_mm": 3.4452712953842886,
+    "size_err_mm": [
+     -7.971221837493658,
+     -7.314862304845946,
+     7.881177959284058
+    ],
+    "gt_size_mm": [
+     171.92941370913672,
+     113.01903202525725,
+     214.5844710550548
+    ]
+   },
+   "silhouette_iou": 0.9252978269145749,
+   "grasp": {
+    "success": true,
+    "rise_mm": 105.50933728615443,
+    "slip_mm": 1.5600025653839111,
+    "hold_s": 2.0,
+    "candidate": 2,
+    "mode": "spread",
+    "n_regions": 3,
+    "relax": null
+   },
+   "times": {
+    "scan": 136,
+    "trellis": 31,
+    "register": 69,
+    "trellis_runs": 1,
+    "contacts": 12,
+    "adapt": 5.5,
+    "total_wall": 300
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 1.0560862274617124,
+    "est_to_gt_p95_mm": 1.9312327123547501,
+    "gt_to_est_mean_mm": 1.0555087685898599,
+    "gt_to_est_p95_mm": 1.93292286450846,
+    "center_err_mm": 0.7035672708820792,
+    "size_err_mm": [
+     -0.4781531297709529,
+     -0.1148273040125769,
+     0.09606643527737546
+    ],
+    "gt_size_mm": [
+     170.91247906322738,
+     108.64499479425649,
+     213.80825129506186
+    ]
+   },
+   "sam6d_score": 0.7077674865722656,
+   "sam6d_mask_iou": 0.9394990032070729,
+   "grasp": {
+    "success": true,
+    "rise_mm": 136.5579360109918,
+    "slip_mm": 1.5000104904174805,
+    "hold_s": 3.0,
+    "candidate": 4,
+    "mode": "parallel",
+    "n_regions": 1
+   },
+   "times": {
+    "SAM-6D 位姿": 25.8,
+    "N5K3": 11.9,
+    "ADAPT": 28.9,
+    "夾取": 27.7
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.8280388681239959,
+    "scene_camera_rot_err_deg": 0.03750126817216996
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.9909097152213432,
+    "est_to_gt_p95_mm": 1.8926032780005677,
+    "gt_to_est_mean_mm": 0.989649004201516,
+    "gt_to_est_p95_mm": 1.8918770057677063,
+    "center_err_mm": 0.250596307810771,
+    "size_err_mm": [
+     -0.3225254022623525,
+     -0.07827103031377014,
+     0.03245075879615422
+    ],
+    "gt_size_mm": [
+     170.91247906322732,
+     108.64499479425649,
+     213.8082512950618
+    ]
+   },
+   "sam6d_score": 0.7630184292793274,
+   "sam6d_mask_iou": 0.9478435866618219,
+   "grasp": {
+    "success": true,
+    "rise_mm": 136.35794752660917,
+    "slip_mm": 2.7000010013580322,
+    "hold_s": 3.0,
+    "candidate": 4,
+    "mode": "parallel",
+    "n_regions": 1
+   },
+   "times": {
+    "SAM-6D 位姿": 21.6,
+    "N5K3": 10.8,
+    "ADAPT": 28.2,
+    "夾取": 27.5
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.6592484530008397,
+    "scene_camera_rot_err_deg": 0.05736993905029281
+   }
+  }
+ },
+ "mug": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 2.197181380326871,
+    "est_to_gt_p95_mm": 4.718168569491384,
+    "gt_to_est_mean_mm": 2.071152509331251,
+    "gt_to_est_p95_mm": 3.9044591144045815,
+    "center_err_mm": 4.162180687099633,
+    "size_err_mm": [
+     -2.3326690069095104,
+     0.24211051131187156,
+     0.5055594499492333
+    ],
+    "gt_size_mm": [
+     117.26536999854007,
+     93.72952936028541,
+     110.89994968119643
+    ]
+   },
+   "silhouette_iou": 0.9374272197517164,
+   "grasp": {
+    "success": true,
+    "rise_mm": 148.0599928763695,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 1,
+    "mode": "symmetric",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 92,
+    "trellis": 27,
+    "register": 101,
+    "trellis_runs": 1,
+    "contacts": 17,
+    "adapt": 9.3,
+    "total_wall": 288
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.9733391733131527,
+    "est_to_gt_p95_mm": 1.6770415732230421,
+    "gt_to_est_mean_mm": 0.9718622534888288,
+    "gt_to_est_p95_mm": 1.665064053892884,
+    "center_err_mm": 1.9156742775272941,
+    "size_err_mm": [
+     1.8786567745414096,
+     -3.3916475648336912,
+     -0.06294115173793857
+    ],
+    "gt_size_mm": [
+     117.04730209730002,
+     93.96850675589376,
+     110.66511501867488
+    ]
+   },
+   "sam6d_score": 0.6591358780860901,
+   "sam6d_mask_iou": 0.8772540335336919,
+   "grasp": {
+    "success": true,
+    "rise_mm": 143.96999665768817,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 4,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 23.1,
+    "N5K3": 11.5,
+    "ADAPT": 20.0,
+    "夾取": 25.9
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.9523845535689504,
+    "scene_camera_rot_err_deg": 0.07271559923479722
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.936275913175578,
+    "est_to_gt_p95_mm": 1.820321053982872,
+    "gt_to_est_mean_mm": 0.9295330585871358,
+    "gt_to_est_p95_mm": 1.7838515329409557,
+    "center_err_mm": 2.959721932303266,
+    "size_err_mm": [
+     3.428377538701566,
+     -5.16163729376129,
+     -0.31403359589737834
+    ],
+    "gt_size_mm": [
+     117.04730209730002,
+     93.96850675589374,
+     110.66511501867488
+    ]
+   },
+   "sam6d_score": 0.6122177243232727,
+   "sam6d_mask_iou": 0.9200046307015513,
+   "grasp": {
+    "success": true,
+    "rise_mm": 144.88999434979632,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 4,
+    "mode": "spread",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 21.1,
+    "N5K3": 10.9,
+    "ADAPT": 18.4,
+    "夾取": 26.1
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 1.2760217470297857,
+    "scene_camera_rot_err_deg": 0.14664466326695996
+   }
+  }
+ },
+ "mustard_bottle": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 3.6549099970277954,
+    "est_to_gt_p95_mm": 7.695495564588458,
+    "gt_to_est_mean_mm": 3.1718993487622025,
+    "gt_to_est_p95_mm": 6.677123676768957,
+    "center_err_mm": 2.6394875761725114,
+    "size_err_mm": [
+     -9.591903770422295,
+     -5.803343474946848,
+     4.944029872784917
+    ],
+    "gt_size_mm": [
+     97.2897077445739,
+     64.706783376716,
+     191.79452336065978
+    ]
+   },
+   "silhouette_iou": 0.9270816918775704,
+   "grasp": {
+    "success": false,
+    "rise_mm": 0.0,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 1,
+    "mode": "symmetric",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 78,
+    "trellis": 30,
+    "register": 53,
+    "trellis_runs": 1,
+    "contacts": 18,
+    "adapt": 8.1,
+    "total_wall": 232
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.7758232060076249,
+    "est_to_gt_p95_mm": 1.2961229734106832,
+    "gt_to_est_mean_mm": 0.7726172604094101,
+    "gt_to_est_p95_mm": 1.2863204703858364,
+    "center_err_mm": 0.7217953891744996,
+    "size_err_mm": [
+     0.031132452109228215,
+     -0.31268655255915767,
+     -0.0528778920312889
+    ],
+    "gt_size_mm": [
+     97.28939438619338,
+     64.70741762713077,
+     191.79448597527943
+    ]
+   },
+   "sam6d_score": 0.7879525423049927,
+   "sam6d_mask_iou": 0.8984920099032185,
+   "grasp": {
+    "success": false,
+    "rise_mm": -67.98999942839146,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 2,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 23.4,
+    "N5K3": 18.2,
+    "ADAPT": 9.5,
+    "夾取": 26.4
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.9405513053566196,
+    "scene_camera_rot_err_deg": 0.044740401923371344
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.7431363833402814,
+    "est_to_gt_p95_mm": 1.2894254213725818,
+    "gt_to_est_mean_mm": 0.7394112211537051,
+    "gt_to_est_p95_mm": 1.2809255943270834,
+    "center_err_mm": 0.9034078130232507,
+    "size_err_mm": [
+     0.04132484636587552,
+     -0.3974722971070155,
+     -0.09803921160772555
+    ],
+    "gt_size_mm": [
+     97.28939438619332,
+     64.70741762713078,
+     191.79448597527943
+    ]
+   },
+   "sam6d_score": 0.8058245182037354,
+   "sam6d_mask_iou": 0.9336382665322893,
+   "grasp": {
+    "success": true,
+    "rise_mm": 133.14999639987946,
+    "slip_mm": 4.57000732421875,
+    "hold_s": 3.0,
+    "candidate": 2,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 22.0,
+    "N5K3": 18.2,
+    "ADAPT": 12.1,
+    "夾取": 26.7
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.8503336924775816,
+    "scene_camera_rot_err_deg": 0.059392375825218856
+   }
+  }
+ },
+ "power_drill": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 9.952602601694046,
+    "est_to_gt_p95_mm": 35.20437484550467,
+    "gt_to_est_mean_mm": 5.584606273334452,
+    "gt_to_est_p95_mm": 11.638935028546996,
+    "center_err_mm": 24.21366991376495,
+    "size_err_mm": [
+     60.74559298118631,
+     -8.025407125860639,
+     -11.87046803310636
+    ],
+    "gt_size_mm": [
+     216.55655297676046,
+     214.76343207588812,
+     58.17202059328679
+    ]
+   },
+   "silhouette_iou": 0.6170125276351688,
+   "grasp": {
+    "success": false,
+    "rise_mm": 0.0,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 4,
+    "mode": "spread",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 84,
+    "trellis": 85,
+    "register": 248,
+    "trellis_runs": 3,
+    "contacts": 11,
+    "adapt": 13.0,
+    "total_wall": 485
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.8889476176723471,
+    "est_to_gt_p95_mm": 1.4956007259900865,
+    "gt_to_est_mean_mm": 0.8856313161110098,
+    "gt_to_est_p95_mm": 1.4858250654283272,
+    "center_err_mm": 1.0183840400890631,
+    "size_err_mm": [
+     -0.17741817194810716,
+     -0.044940898582868094,
+     -0.25262569800893475
+    ],
+    "gt_size_mm": [
+     216.55640500742786,
+     214.7633870341038,
+     58.1720427812214
+    ]
+   },
+   "sam6d_score": 0.785338819026947,
+   "sam6d_mask_iou": 0.8751182592242195,
+   "grasp": {
+    "success": false,
+    "rise_mm": 0.0,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 20.9,
+    "N5K3": 17.8,
+    "ADAPT": 4.9,
+    "夾取": 28.3
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.9870091248612889,
+    "scene_camera_rot_err_deg": 0.08382028001911739
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.8519530595148049,
+    "est_to_gt_p95_mm": 1.45943573557685,
+    "gt_to_est_mean_mm": 0.8496788573357439,
+    "gt_to_est_p95_mm": 1.4616909979213704,
+    "center_err_mm": 0.8168991551759571,
+    "size_err_mm": [
+     -0.25704997736808455,
+     -0.06882000939600896,
+     -0.17185478048838132
+    ],
+    "gt_size_mm": [
+     216.5564050074279,
+     214.7633870341038,
+     58.172042781221414
+    ]
+   },
+   "sam6d_score": 0.7858676314353943,
+   "sam6d_mask_iou": 0.9165587685225147,
+   "grasp": {
+    "success": false,
+    "rise_mm": 0.0,
+    "slip_mm": 0.0,
+    "hold_s": 3.0,
+    "candidate": 5,
+    "mode": "spread",
+    "n_regions": 3
+   },
+   "times": {
+    "SAM-6D 位姿": 20.0,
+    "N5K3": 18.8,
+    "ADAPT": 9.8,
+    "夾取": 24.9
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.513001781744273,
+    "scene_camera_rot_err_deg": 0.0761422821244234
+   }
+  }
+ },
+ "rubiks_cube": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 1.6318943559102141,
+    "est_to_gt_p95_mm": 3.4576650020926727,
+    "gt_to_est_mean_mm": 5.111729474879495,
+    "gt_to_est_p95_mm": 15.837308386323269,
+    "center_err_mm": 2.1255210284246457,
+    "size_err_mm": [
+     -4.184527755195844,
+     -3.6378731250598233,
+     -2.134419489757962
+    ],
+    "gt_size_mm": [
+     77.8395370249102,
+     77.72219974993013,
+     57.07440383370394
+    ]
+   },
+   "silhouette_iou": 0.970472006430122,
+   "grasp": {
+    "success": true,
+    "rise_mm": 148.13000708818436,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 2,
+    "mode": "symmetric",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 42,
+    "trellis": 40,
+    "register": 67,
+    "trellis_runs": 1,
+    "contacts": 38,
+    "adapt": 16.1,
+    "total_wall": 247
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 205.8763759043279,
+    "est_to_gt_p95_mm": 240.98459343966056,
+    "gt_to_est_mean_mm": 199.24478357752446,
+    "gt_to_est_p95_mm": 233.39640562713794,
+    "center_err_mm": 253.75610466764616,
+    "size_err_mm": [
+     -18.913685956503777,
+     -18.822428306461415,
+     0.06973348302745375
+    ],
+    "gt_size_mm": [
+     98.53301910450641,
+     98.38284971368417,
+     72.24855291912354
+    ]
+   },
+   "sam6d_score": 0.26200973987579346,
+   "sam6d_mask_iou": 0.36523652365236525,
+   "grasp": {
+    "success": false,
+    "note": "沒有 result.json，流程沒有跑到夾取結束（見 timeline.jsonl）"
+   },
+   "times": {
+    "SAM-6D 位姿": 22.7,
+    "N5K3": 17.3
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 202.69490309317544,
+    "est_to_gt_p95_mm": 237.87234064161197,
+    "gt_to_est_mean_mm": 195.17136872542054,
+    "gt_to_est_p95_mm": 229.4958609382844,
+    "center_err_mm": 249.84276170839047,
+    "size_err_mm": [
+     -20.201697626616387,
+     -20.371173044563374,
+     0.21601364226990494
+    ],
+    "gt_size_mm": [
+     98.53301910450641,
+     98.38284971368417,
+     72.24855291912354
+    ]
+   },
+   "sam6d_score": 0.25891172885894775,
+   "sam6d_mask_iou": 0.4841753774680604,
+   "grasp": {
+    "success": false,
+    "note": "沒有 result.json，流程沒有跑到夾取結束（見 timeline.jsonl）"
+   },
+   "times": {
+    "SAM-6D 位姿": 23.7,
+    "N5K3": 16.0
+   }
+  },
+  "sam6d_near_v1": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.7121746609024446,
+    "est_to_gt_p95_mm": 1.4178291880251346,
+    "gt_to_est_mean_mm": 0.7107929849164069,
+    "gt_to_est_p95_mm": 1.401802267787363,
+    "center_err_mm": 0.2361395677935468,
+    "size_err_mm": [
+     0.04969569155988118,
+     0.12265844094648537,
+     0.07772587508406148
+    ],
+    "gt_size_mm": [
+     98.53301910450641,
+     98.38284971368418,
+     72.24855291912355
+    ]
+   },
+   "sam6d_score": 0.819541871547699,
+   "sam6d_mask_iou": 0.9212587006960556,
+   "grasp": {
+    "success": true,
+    "rise_mm": 148.72000366449356,
+    "slip_mm": 0.009998679161071777,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "parallel",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 23.7,
+    "N5K3": 16.9,
+    "ADAPT": 6.7,
+    "夾取": 27.7
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.48896350054939525,
+    "scene_camera_rot_err_deg": 0.05483348793579037
+   }
+  }
+ },
+ "soup_can": {
+  "scan2cad": {
+   "pose": {
+    "est_to_gt_mean_mm": 2.8342213718820704,
+    "est_to_gt_p95_mm": 4.870524413109067,
+    "gt_to_est_mean_mm": 2.300307981429066,
+    "gt_to_est_p95_mm": 3.706796198037713,
+    "center_err_mm": 1.368342564664643,
+    "size_err_mm": [
+     -3.681587332587277,
+     -6.625248488468433,
+     -0.2522645981717503
+    ],
+    "gt_size_mm": [
+     67.76128923306945,
+     69.31222825912883,
+     103.3879113847125
+    ]
+   },
+   "silhouette_iou": 0.9615501892519753,
+   "grasp": {
+    "success": true,
+    "rise_mm": 141.62999764084816,
+    "slip_mm": 0.0,
+    "hold_s": 2.0,
+    "candidate": 1,
+    "mode": "parallel",
+    "n_regions": 2,
+    "relax": null
+   },
+   "times": {
+    "scan": 70,
+    "trellis": 28,
+    "register": 56,
+    "trellis_runs": 1,
+    "contacts": 13,
+    "adapt": 8.7,
+    "total_wall": 222
+   }
+  },
+  "sam6d": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.6813595768326428,
+    "est_to_gt_p95_mm": 1.0956466069267445,
+    "gt_to_est_mean_mm": 0.6842453357495847,
+    "gt_to_est_p95_mm": 1.104306406132622,
+    "center_err_mm": 0.9156693770950607,
+    "size_err_mm": [
+     -0.1845498998742645,
+     0.4662622355645074,
+     0.1563910475684549
+    ],
+    "gt_size_mm": [
+     67.76146492558533,
+     69.31345792182036,
+     103.38866869344058
+    ]
+   },
+   "sam6d_score": 0.7039340138435364,
+   "sam6d_mask_iou": 0.8514771347632537,
+   "grasp": {
+    "success": true,
+    "rise_mm": 135.9799988567829,
+    "slip_mm": 4.989996552467346,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "spread",
+    "n_regions": 3
+   },
+   "times": {
+    "SAM-6D 位姿": 21.4,
+    "N5K3": 17.0,
+    "ADAPT": 10.6,
+    "夾取": 27.8
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.9091736536587,
+    "scene_camera_rot_err_deg": 0.07034808027737581
+   }
+  },
+  "sam6d_near": {
+   "pose": {
+    "est_to_gt_mean_mm": 0.6072607847963424,
+    "est_to_gt_p95_mm": 1.024612043090501,
+    "gt_to_est_mean_mm": 0.6099456913674681,
+    "gt_to_est_p95_mm": 1.0360753083168277,
+    "center_err_mm": 0.6024587895858379,
+    "size_err_mm": [
+     -0.21342835026794127,
+     0.4431710236494635,
+     0.20387289922069174
+    ],
+    "gt_size_mm": [
+     67.76146492558533,
+     69.31345792182039,
+     103.3886686934406
+    ]
+   },
+   "sam6d_score": 0.7303895950317383,
+   "sam6d_mask_iou": 0.9070938215102975,
+   "grasp": {
+    "success": true,
+    "rise_mm": 146.73999324440956,
+    "slip_mm": 0.12999773025512695,
+    "hold_s": 3.0,
+    "candidate": 1,
+    "mode": "symmetric",
+    "n_regions": 2
+   },
+   "times": {
+    "SAM-6D 位姿": 19.6,
+    "N5K3": 16.5,
+    "ADAPT": 18.6,
+    "夾取": 27.0
+   },
+   "scene_camera_err": {
+    "scene_camera_pos_err_mm": 0.4880996424842447,
+    "scene_camera_rot_err_deg": 0.05772245204420601
+   }
+  }
+ }
+}
