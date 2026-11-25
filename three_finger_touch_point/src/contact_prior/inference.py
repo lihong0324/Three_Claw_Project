@@ -31,6 +31,8 @@ def predict_contact_scores(
     if seed is not None:
         torch.manual_seed(int(seed))
         torch.cuda.manual_seed_all(int(seed))
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cudnn.deterministic = True
 
     common = dict(
         net=model.network,

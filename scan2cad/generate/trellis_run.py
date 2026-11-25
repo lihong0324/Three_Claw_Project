@@ -46,6 +46,9 @@ def main():
     import torch
     import trimesh
     from PIL import Image
+    # same seed -> same CAD: no cuDNN autotuning (it can pick different kernels per run)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
     sys.path.insert(0, str(MODEL_ROOT / "TRELLIS"))
     from trellis import models
     from trellis.pipelines import TrellisImageTo3DPipeline, samplers

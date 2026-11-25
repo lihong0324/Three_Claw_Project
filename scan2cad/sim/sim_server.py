@@ -48,6 +48,12 @@ import carb.settings  # noqa: E402
 _s = carb.settings.get_settings()
 _s.set("/rtx/post/aa/op", 0)  # no temporal AA/DLSS: frames must not blend the previous camera pose
 _s.set("/rtx/post/tonemap/enableAutoExposure", False)
+# extra RTX settings, e.g. SIM_RTX_SETTINGS='{"/rtx/ambientOcclusion/enabled": false}' (render-determinism experiments)
+import json as _json  # noqa: E402
+import os as _os  # noqa: E402
+for _k, _v in _json.loads(_os.environ.get("SIM_RTX_SETTINGS") or "{}").items():
+    _s.set(_k, _v)
+    print(f"[sim] rtx setting {_k} = {_s.get(_k)}", flush=True)
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
