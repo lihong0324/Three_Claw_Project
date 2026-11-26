@@ -1,6 +1,7 @@
 # ============================================================
-# runs/ctrl/results.json -> compare/site/index.html（比較報告網頁；圖在 compare/site/img/）
-#   主結果 = 控制變因固定的那一輪（compare/run_controlled.sh、compare_flows.py --ctrl runs/ctrl）
+# runs/final_r1..r5/results.json -> compare/site/index.html（比較報告網頁；圖在 compare/site/img/）
+#   主結果 = 控制變因固定、兩個流程 × 8 個物體 × 5 輪（compare/run_rounds.sh；每輪 compare_flows.py --ctrl）
+#   重跑一致性讀 compare/final_5rounds.json（compare/repeatability.py，第 1 輪為基準）
 #   「跟控制前比」一節另外讀 compare/results.json（舊的：scan2cad 用 multi_ 場景、SAM-6D 用 0.57 m 相機）
 # 用法：python3 compare/make_page.py   （只用標準函式庫）
 # ============================================================
@@ -12,8 +13,17 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
-R = json.load(open(os.path.join(ROOT, "runs", "ctrl", "results.json"), encoding="utf-8"))
+RUNS = [f"runs/final_r{i}" for i in range(1, 6)]
+RS = [json.load(open(os.path.join(ROOT, r, "results.json"), encoding="utf-8")) for r in RUNS]
+NR = len(RS)
+R = RS[0]                               # 第 1 輪
 OLD = json.load(open(os.path.join(HERE, "results.json"), encoding="utf-8"))
+mean = lambda v: sum(v) / len(v)
+
+
+def over(o, fl, get):
+    """某物體、某流程，每一輪的值"""
+    return [get(r[o][fl]) for r in RS]
 ZH = {"banana": "香蕉", "baseball": "棒球", "cookie_box": "餅乾盒", "mug": "馬克杯", "mustard_bottle": "芥末瓶",
       "power_drill": "電鑽", "rubiks_cube": "魔術方塊", "soup_can": "湯罐"}
 OBJ = list(R)
@@ -36,11 +46,13 @@ def dumbbell(rows, x_of, ticks, tick_fmt, unit, aria):
         s.append(f'<line x1="{x:.1f}" y1="{top - 6}" x2="{x:.1f}" y2="{H - 6}" class="grid"/>')
         s.append(f'<text x="{x:.1f}" y="{top - 14}" class="tick" text-anchor="middle">{tick_fmt(t)}</text>')
     s.append(f'<text x="{W - Rr + 8}" y="{top - 14}" class="tick">{e(unit)}</text>')
-    for i, (label, a, b, tip_a, tip_b, note) in enumerate(rows):
+    for i, (label, a, b, tip_a, tip_b, note, *rg) in enumerate(rows):
         y = top + rh * i + rh / 2
         s.append(f'<text x="{L - 14}" y="{y + 5:.1f}" class="rowlab" text-anchor="end">{e(label)}</text>')
         if a is not None and b is not None:
             s.append(f'<line x1="{x_of(a):.1f}" y1="{y}" x2="{x_of(b):.1f}" y2="{y}" class="conn"/>')
+        for (lo, hi), cls in zip(rg, ("s1", "s2")):      # 各輪的最小–最大
+            s.append(f'<line x1="{x_of(lo):.1f}" y1="{y}" x2="{x_of(hi):.1f}" y2="{y}" class="rng {cls}"/>')
         for v, cls, tip in ((a, "s1", tip_a), (b, "s2", tip_b)):
             if v is None:
                 continue
@@ -62,30 +74,31 @@ def lin_x(lo, hi, L=120, W=800, Rr=64):
     return lambda v: L + (v - lo) / (hi - lo) * (W - L - Rr)
 
 
+ERR = {o: {fl: over(o, fl, lambda x: x["pose"]["est_to_gt_mean_mm"]) for fl in ("scan2cad", B)} for o in OBJ}
+PER = {o: {"scan2cad": over(o, "scan2cad", lambda x: x["times"]["scan"] + x["times"]["trellis"] + x["times"]["register"]),
+           B: over(o, B, lambda x: x["times"]["SAM-6D 位姿"])} for o in OBJ}
+TRR = {o: over(o, "scan2cad", lambda x: x["times"]["trellis_runs"]) for o in OBJ}
 err_rows, time_rows = [], []
 for o in OBJ:
-    a, b = R[o]["scan2cad"]["pose"], R[o][B]["pose"]
-    ta = R[o]["scan2cad"]["times"]
-    tb = R[o][B]["times"]
-    na, nb = a["est_to_gt_mean_mm"], b["est_to_gt_mean_mm"]
-    err_rows.append((ZH[o], na, nb,
-                     f"{ZH[o]}｜原本流程：CAD→真值 平均 {na:.1f} mm，95% {a['est_to_gt_p95_mm']:.1f} mm，中心 {a['center_err_mm']:.1f} mm",
-                     f"{ZH[o]}｜流程一：CAD→真值 平均 {nb:.1f} mm，95% {b['est_to_gt_p95_mm']:.1f} mm，中心 {b['center_err_mm']:.1f} mm",
-                     None))
-    pa = ta["scan"] + ta["trellis"] + ta["register"]
-    pb = tb.get("SAM-6D 位姿")
-    time_rows.append((ZH[o], pa, pb,
-                      f"{ZH[o]}｜原本流程：掃描 {ta['scan']} s + TRELLIS {ta['trellis']} s"
-                      + (f"（{ta['trellis_runs']} 次）" if ta["trellis_runs"] > 1 else "") + f" + 對齊 {ta['register']} s = {pa} s",
-                      f"{ZH[o]}｜流程一：SAM-6D（分割 + 位姿）{pb:.1f} s", None))
+    va, vb = ERR[o]["scan2cad"], ERR[o][B]
+    err_rows.append((ZH[o], mean(va), mean(vb),
+                     f"{ZH[o]}｜原本流程：CAD→真值 平均 {mean(va):.2f} mm（{NR} 輪 {min(va):.2f}–{max(va):.2f}）",
+                     f"{ZH[o]}｜流程一：CAD→真值 平均 {mean(vb):.2f} mm（{NR} 輪 {min(vb):.2f}–{max(vb):.2f}）",
+                     None, (min(va), max(va)), (min(vb), max(vb))))
+    pa, pb = PER[o]["scan2cad"], PER[o][B]
+    time_rows.append((ZH[o], mean(pa), mean(pb),
+                      f"{ZH[o]}｜原本流程：掃描 + TRELLIS + 對齊，平均 {mean(pa):.0f} s（{NR} 輪 {min(pa)}–{max(pa)} s）",
+                      f"{ZH[o]}｜流程一：SAM-6D（分割 + 位姿），平均 {mean(pb):.1f} s（{NR} 輪 {min(pb):.1f}–{max(pb):.1f} s）",
+                      None, (min(pa), max(pa)), (min(pb), max(pb))))
 
+t_hi = math.ceil(max(max(PER[o]["scan2cad"]) for o in OBJ) / 100) * 100
 err_svg = dumbbell(err_rows, log_x(0.4, 12), [0.5, 1, 2, 5, 10],
-                   lambda t: f"{t:g}", "mm", "每個物體兩個流程的 CAD 表面到真值平均距離，對數軸")
-time_svg = dumbbell(time_rows, lin_x(0, 650), [0, 100, 200, 300, 400, 500, 600], lambda t: f"{t:g}", "秒",
-                    "每個物體兩個流程的感知時間")
+                   lambda t: f"{t:g}", "mm", f"每個物體兩個流程的 CAD 表面到真值平均距離，{NR} 輪平均與範圍，對數軸")
+time_svg = dumbbell(time_rows, lin_x(0, t_hi), list(range(0, t_hi, 100)), lambda t: f"{t:g}", "秒",
+                    f"每個物體兩個流程的感知時間，{NR} 輪平均與範圍")
 
 
-# ---------------------------------------------------------------- 夾取結果
+# ---------------------------------------------------------------- 夾取結果（5 輪）
 def pill(g):
     if "rise_mm" not in g:
         return '<span class="pill bad"><span aria-hidden="true">✕</span> 失敗</span>', "沒有可達的夾法"
@@ -95,17 +108,34 @@ def pill(g):
     return p, d
 
 
-grasp_cells = {o: (pill(R[o]["scan2cad"]["grasp"]), pill(R[o][B]["grasp"])) for o in OBJ}
-n_ok_a = sum(R[o]["scan2cad"]["grasp"]["success"] for o in OBJ)
-n_ok_b = sum(R[o][B]["grasp"].get("success", False) for o in OBJ)
-fail_a = [ZH[o] for o in OBJ if not R[o]["scan2cad"]["grasp"]["success"]]
-fail_b = [ZH[o] for o in OBJ if not R[o][B]["grasp"].get("success", False)]
+SUC = {o: {fl: over(o, fl, lambda x: bool(x["grasp"].get("success"))) for fl in ("scan2cad", B)} for o in OBJ}
+RISE = {o: {fl: over(o, fl, lambda x: x["grasp"].get("rise_mm")) for fl in ("scan2cad", B)} for o in OBJ}
+ok_ra = [sum(SUC[o]["scan2cad"][i] for o in OBJ) for i in range(NR)]
+ok_rb = [sum(SUC[o][B][i] for o in OBJ) for i in range(NR)]
+flip_a = [ZH[o] for o in OBJ if len(set(SUC[o]["scan2cad"])) > 1]
+flip_b = [ZH[o] for o in OBJ if len(set(SUC[o][B])) > 1]
+never = [ZH[o] for o in OBJ if not any(SUC[o]["scan2cad"]) and not any(SUC[o][B])]
+nsa = {o: sum(SUC[o]["scan2cad"]) for o in OBJ}
+nsb = {o: sum(SUC[o][B]) for o in OBJ}
 
-# ---------------------------------------------------------------- 重跑一致性（3 輪）
-#   原本流程：runs/ctrl、ctrl_rep2、ctrl_rep3（compare/repeatability.json）
-#   流程一：  runs/ctrl_s6_r1..3，SAM-6D 的 CAD 取樣固定種子之後（compare/repeatability_sam6d_fixed.json）
-REP = json.load(open(os.path.join(HERE, "repeatability.json"), encoding="utf-8"))
-REP6 = json.load(open(os.path.join(HERE, "repeatability_sam6d_fixed.json"), encoding="utf-8"))
+
+def dots(ss):
+    lab = "、".join(f"第 {i + 1} 輪{'成功' if s else '失敗'}" for i, s in enumerate(ss))
+    return (f'<span class="rr" role="img" aria-label="{lab}">'
+            + "".join(f'<b class="{"good" if s else "bad"}" aria-hidden="true">{"✓" if s else "✕"}</b>' for s in ss) + "</span>")
+
+
+def gcell(o, fl):
+    ss, rr = SUC[o][fl], RISE[o][fl]
+    up = [r for s, r in zip(ss, rr) if s]
+    sub = f"成功時平均抬升 {mean(up):.0f} mm" if up else "沒有一輪成功"
+    return f'<td>{dots(ss)}<span class="sub">{sum(ss)}/{NR} · {sub}</span></td>'
+
+
+grasp_rows = [f'<tr><th scope="row">{ZH[o]}</th>{gcell(o, "scan2cad")}{gcell(o, B)}</tr>' for o in OBJ]
+
+# ---------------------------------------------------------------- 重跑一致性（5 輪，第 1 輪為基準）
+REP = json.load(open(os.path.join(HERE, "final_5rounds.json"), encoding="utf-8"))
 
 
 def rounds(ent):
@@ -115,85 +145,76 @@ def rounds(ent):
 
 
 RA = {o: rounds(REP[o]["scan2cad"]) for o in OBJ}
-RB = {o: rounds(REP6[o]["sam6d"]) for o in OBJ}
-RB0 = {o: rounds(REP[o]["sam6d"]) for o in OBJ}          # 流程一修正前的 3 輪
-NR = len(RA[OBJ[0]])
-
-
-def dots(rs):
-    lab = "、".join(f"第 {i + 1} 輪{'成功' if s else '失敗'}" for i, (s, _, _) in enumerate(rs))
-    return (f'<span class="rr" role="img" aria-label="{lab}">'
-            + "".join(f'<b class="{"good" if s else "bad"}" aria-hidden="true">{"✓" if s else "✕"}</b>' for s, _, _ in rs) + "</span>")
-
-
+RB = {o: rounds(REP[o]["sam6d"]) for o in OBJ}
+ers = lambda rs, d=1: f"{mean([x[1] for x in rs]):.{d}f}（{min(x[1] for x in rs):.{d}f}–{max(x[1] for x in rs):.{d}f}）"
 rep_rows = []
 for o in OBJ:
     a, b = RA[o], RB[o]
-    rep_rows.append(f"<tr><th scope='row'>{ZH[o]}</th><td class='g'>{dots(a)}</td><td>{' / '.join(f1(x[1]) for x in a)}</td>"
-                    f"<td>{max(x[2] for x in a):.1f}</td><td class='g'>{dots(b)}</td><td>{' / '.join(f1(x[1]) for x in b)}</td>"
+    rep_rows.append(f"<tr><th scope='row'>{ZH[o]}</th><td class='g'>{dots([x[0] for x in a])}</td><td>{ers(a)}</td>"
+                    f"<td>{max(x[2] for x in a):.1f}</td><td class='g'>{dots([x[0] for x in b])}</td><td>{ers(b, 2)}</td>"
                     f"<td>{max(x[2] for x in b):.2f}</td></tr>")
-grasp_rows = []
-for o in OBJ:
-    (pa, da), (pb, db) = grasp_cells[o]
-    grasp_rows.append(f'<tr><th scope="row">{ZH[o]}</th><td>{pa}<span class="sub">{e(da)}</span></td><td>{dots(RA[o])}</td>'
-                      f'<td>{pb}<span class="sub">{e(db)}</span></td><td>{dots(RB0[o])}</td></tr>')
-per_round = lambda RR: [sum(RR[o][i][0] for o in OBJ) for i in range(NR)]
-ok_ra, ok_rb, ok_rb0 = per_round(RA), per_round(RB), per_round(RB0)
-flip_a = [ZH[o] for o in OBJ if len({x[0] for x in RA[o]}) > 1]
-flip_b = [ZH[o] for o in OBJ if len({x[0] for x in RB[o]}) > 1]
-flip_b0 = [ZH[o] for o in OBJ if len({x[0] for x in RB0[o]}) > 1]
 photo = [x["photo_diff_frac"] for o in OBJ for x in REP[o]["scan2cad"] if x["photo_diff_frac"] is not None and x["view_q_max_diff_rad"] < 0.01]
-photo += [x["rgb"]["frac"] for o in OBJ for x in REP6[o]["sam6d"]]
+photo += [x["rgb"]["frac"] for o in OBJ for x in REP[o]["sam6d"]]
 noise_frac = f"{min(photo) * 100:.0f}–{max(photo) * 100:.0f}%"
 rng2 = lambda v: f"{min(v):.2f}–{max(v):.2f}"
 dtb = rng2([x[2] for o in OBJ for x in RB[o][1:]])
-dta = [x[2] for o in OBJ if o != "power_drill" for x in RA[o][1:]]
-drill = REP["power_drill"]["scan2cad"]
-drill_bad = max(drill, key=lambda x: x["pose_dt_mm"])
-errb_all = f"{min(x[1] for o in OBJ for x in RB[o]):.1f}–{max(x[1] for o in OBJ for x in RB[o]):.1f}"
-mus6 = RB["mustard_bottle"]
+SEEDJUMP = [o for o in OBJ if any(x["kept_seed"] != x["kept_seed_base"] for x in REP[o]["scan2cad"])]
+dta = [x[2] for o in OBJ if o not in SEEDJUMP for x in RA[o][1:]]
+drill_bad = max(REP["power_drill"]["scan2cad"], key=lambda x: x["pose_dt_mm"])
+mus_kept = [REP["mustard_bottle"]["scan2cad"][0]["kept_seed_base"]] + [x["kept_seed"] for x in REP["mustard_bottle"]["scan2cad"]]
+mus_view = max(REP["mustard_bottle"]["scan2cad"], key=lambda x: x["view_q_max_diff_rad"])
+mus_view_i = RUNS.index(os.path.relpath(mus_view["round"], ROOT)) + 1
+bb_rot = [x["pose_dR_deg"] for x in REP["baseball"]["scan2cad"]]
+bb_err = [x[1] for x in RA["baseball"]]
+mus6_dt = max(x[2] for x in RB["mustard_bottle"])
+soup6_dt = max(x[2] for x in RB["soup_can"])
 
-# ---------------------------------------------------------------- 跟控制前比
+# ---------------------------------------------------------------- 跟控制前比（控制前單次 vs 這次 5 輪）
 old_rows = []
 for o in OBJ:
     oa, ob = OLD[o]["scan2cad"], OLD[o].get("sam6d_near", OLD[o]["sam6d"])
-    na, nb = R[o]["scan2cad"], R[o][B]
     c = lambda g: pill(g)[0]
     old_rows.append(f"<tr><th scope='row'>{ZH[o]}</th>"
-                    f"<td>{f1(oa['pose']['est_to_gt_mean_mm'])} → {f1(na['pose']['est_to_gt_mean_mm'])}</td><td class='g'>{c(oa['grasp'])} → {c(na['grasp'])}</td>"
-                    f"<td>{f1(ob['pose']['est_to_gt_mean_mm'])} → {f1(nb['pose']['est_to_gt_mean_mm'])}</td><td class='g'>{c(ob['grasp'])} → {c(nb['grasp'])}</td></tr>")
+                    f"<td>{f1(oa['pose']['est_to_gt_mean_mm'])} → {f1(mean(ERR[o]['scan2cad']))}</td><td class='g'>{c(oa['grasp'])} → {nsa[o]}/{NR}</td>"
+                    f"<td>{f1(ob['pose']['est_to_gt_mean_mm'])} → {f1(mean(ERR[o][B]))}</td><td class='g'>{c(ob['grasp'])} → {nsb[o]}/{NR}</td></tr>")
 old_ok_a = sum(OLD[o]["scan2cad"]["grasp"]["success"] for o in OBJ)
 old_ok_b = sum(OLD[o].get("sam6d_near", OLD[o]["sam6d"])["grasp"].get("success", False) for o in OBJ)
 
-# ---------------------------------------------------------------- 詳細表
+# ---------------------------------------------------------------- 詳細表（5 輪平均）
+mo = lambda o, fl, get: mean(over(o, fl, get))
+P = lambda k: (lambda x: x["pose"][k])
 det = []
 for o in OBJ:
-    a, b = R[o]["scan2cad"]["pose"], R[o][B]["pose"]
-    det.append(f"<tr><th scope='row'>{ZH[o]}</th>"
-               f"<td>{f1(a['est_to_gt_mean_mm'])} / {f1(a['est_to_gt_p95_mm'])}</td><td>{f1(a['gt_to_est_mean_mm'])} / {f1(a['gt_to_est_p95_mm'])}</td><td>{f1(a['center_err_mm'])}</td>"
-               f"<td>{R[o]['scan2cad']['silhouette_iou']:.2f}</td>"
-               f"<td>{f1(b['est_to_gt_mean_mm'])} / {f1(b['est_to_gt_p95_mm'])}</td><td>{f1(b['gt_to_est_mean_mm'])} / {f1(b['gt_to_est_p95_mm'])}</td><td>{f1(b['center_err_mm'])}</td>"
-               f"<td>{R[o][B]['sam6d_score']:.2f}</td></tr>")
+    cells = []
+    for fl, extra in (("scan2cad", lambda x: x["silhouette_iou"]), (B, lambda x: x["sam6d_score"])):
+        cells.append(f"<td>{f1(mo(o, fl, P('est_to_gt_mean_mm')))} / {f1(mo(o, fl, P('est_to_gt_p95_mm')))}</td>"
+                     f"<td>{f1(mo(o, fl, P('gt_to_est_mean_mm')))} / {f1(mo(o, fl, P('gt_to_est_p95_mm')))}</td>"
+                     f"<td>{f1(mo(o, fl, P('center_err_mm')))}</td><td>{mo(o, fl, extra):.2f}</td>")
+    det.append(f"<tr><th scope='row'>{ZH[o]}</th>{''.join(cells)}</tr>")
+T = lambda k: (lambda x: x["times"][k])
 tdet = []
 for o in OBJ:
-    t, u = R[o]["scan2cad"]["times"], R[o][B]["times"]
-    tr = f"{t['trellis']}" + (f"（{t['trellis_runs']} 次）" if t["trellis_runs"] > 1 else "")
-    tdet.append(f"<tr><th scope='row'>{ZH[o]}</th><td>{t['scan']}</td><td>{tr}</td><td>{t['register']}</td><td>{t['contacts']}</td>"
-                f"<td>{f1(t['adapt'])}</td><td>{t['total_wall']}</td><td>{f1(u.get('SAM-6D 位姿'))}</td><td>{f1(u.get('N5K3'))}</td>"
-                f"<td>{f1(u.get('ADAPT'))}</td><td>{f1(u.get('夾取'))}</td></tr>")
+    tr = f"{mo(o, 'scan2cad', T('trellis')):.0f}" + (f"（{TRR[o][0]} 次）" if max(TRR[o]) > 1 else "")
+    tdet.append(f"<tr><th scope='row'>{ZH[o]}</th>" + "".join(f"<td>{mo(o, 'scan2cad', T(k)):.0f}</td>" for k in ("scan",)) + f"<td>{tr}</td>"
+                + "".join(f"<td>{mo(o, 'scan2cad', T(k)):.0f}</td>" for k in ("register", "contacts"))
+                + f"<td>{f1(mo(o, 'scan2cad', T('adapt')))}</td><td>{mo(o, 'scan2cad', T('total_wall')):.0f}</td>"
+                + "".join(f"<td>{f1(mo(o, B, T(k)))}</td>" for k in ("SAM-6D 位姿", "N5K3", "ADAPT", "夾取")) + "</tr>")
 
 rng = lambda vals: f"{min(vals):.1f}–{max(vals):.1f}"
-err_a = rng([R[o]["scan2cad"]["pose"]["est_to_gt_mean_mm"] for o in OBJ])
-err_b = rng([R[o][B]["pose"]["est_to_gt_mean_mm"] for o in OBJ])
-per_a = [R[o]["scan2cad"]["times"]["scan"] + R[o]["scan2cad"]["times"]["trellis"] + R[o]["scan2cad"]["times"]["register"] for o in OBJ]
-per_b = [R[o][B]["times"]["SAM-6D 位姿"] for o in OBJ]
-ratios = [R[o]["scan2cad"]["pose"]["est_to_gt_mean_mm"] / R[o][B]["pose"]["est_to_gt_mean_mm"] for o in OBJ]
+err_a = rng([mean(ERR[o]["scan2cad"]) for o in OBJ])
+err_b = rng([mean(ERR[o][B]) for o in OBJ])
+per_a = [mean(PER[o]["scan2cad"]) for o in OBJ]
+per_b = [mean(PER[o][B]) for o in OBJ]
+ratios = [mean(ERR[o]["scan2cad"]) / mean(ERR[o][B]) for o in OBJ]
 ratio_t = (min(pa / pb for pa, pb in zip(per_a, per_b)), max(pa / pb for pa, pb in zip(per_a, per_b)))
-mus = R["mustard_bottle"]["scan2cad"]
-cams = [R[o][B]["scene_camera_err"] for o in OBJ if R[o][B].get("scene_camera_err")]
+mus_iou = max(over("mustard_bottle", "scan2cad", lambda x: x["silhouette_iou"]))
+mus_center = mean(over("mustard_bottle", "scan2cad", lambda x: x["pose"]["center_err_mm"]))
+drill6 = max(ERR["power_drill"][B])
+cams = [r[o][B]["scene_camera_err"] for r in RS for o in OBJ if r[o][B].get("scene_camera_err")]
 cam_txt = (f"{min(c['scene_camera_pos_err_mm'] for c in cams):.1f}–{max(c['scene_camera_pos_err_mm'] for c in cams):.1f} mm / "
            f"{min(c['scene_camera_rot_err_deg'] for c in cams):.2f}–{max(c['scene_camera_rot_err_deg'] for c in cams):.2f}°")
-retry = [ZH[o] for o in OBJ if R[o]["scan2cad"]["times"]["trellis_runs"] > 1]
+retry = [ZH[o] for o in OBJ if max(TRR[o]) > 1]
+diff_ab = sum(nsb.values()) - sum(nsa.values())
 
 page = f"""<title>SAM-6D 與 scan2cad 流程比較</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -257,6 +278,8 @@ code, .mono {{ font-family: var(--mono); font-size: .88em; }}
 .chart .rowlab {{ fill: var(--fg); font-size: 14px; }}
 .chart .note {{ fill: var(--muted); font-size: 12.5px; }}
 .chart .conn {{ stroke: var(--line-strong); stroke-width: 2; }}
+.chart .rng {{ stroke-width: 6; stroke-linecap: round; opacity: .35; }}
+.chart .rng.s1 {{ stroke: var(--s1); }} .chart .rng.s2 {{ stroke: var(--s2); }}
 .chart .dot {{ stroke: var(--surface); stroke-width: 2; }}
 .chart .dot.s1 {{ fill: var(--s1); }} .chart .dot.s2 {{ fill: var(--s2); }}
 .chart .hit {{ fill: transparent; cursor: default; outline: none; }}
@@ -292,30 +315,30 @@ td {{ font-family: var(--mono); }}
 
 <main>
   <header class="head">
-    <div class="eyebrow">FR3 三爪手臂 · Isaac Sim · 8 個 YCB 物體 · 控制變因固定 · 2026-11-25</div>
+    <div class="eyebrow">FR3 三爪手臂 · Isaac Sim · 8 個 YCB 物體 · 控制變因固定 · 每個流程 {NR} 輪 · 2026-11-26</div>
     <h1>SAM-6D 與 scan2cad 流程比較</h1>
-    <p class="lede">同樣是「看到物體 → 決定夾法 → 夾起來」。原本流程在不知道物體的情況下，從腕部相機的照片生成 CAD；流程一假設已經有 CAD，用一張 RGB-D 估位姿。後段的接觸區域生成（N5K3）、ADAPT 和夾取兩邊完全相同。這一版兩邊用同一個場景檔、同一份標定、同一組亂數種子。</p>
+    <p class="lede">同樣是「看到物體 → 決定夾法 → 夾起來」。原本流程在不知道物體的情況下，從腕部相機的照片生成 CAD；流程一假設已經有 CAD，用一張 RGB-D 估位姿。後段的接觸區域生成（N5K3）、ADAPT 和夾取兩邊完全相同。兩邊用同一個場景檔、同一份標定、同一組亂數種子，8 個物體從頭到尾各跑 {NR} 輪，本頁的數字都是這 {NR} 輪的統計。</p>
     <div class="legend" aria-label="圖例"><span class="key"><i class="k1"></i>原本流程（scan2cad）</span><span class="key"><i class="k2"></i>流程一（SAM-6D）</span></div>
   </header>
 
   <section aria-labelledby="sum">
     <h2 id="sum">一眼看</h2>
     <div class="cmp">
-      <div><div class="m">CAD 表面到真值，平均</div><div class="v">
+      <div><div class="m">CAD 表面到真值，{NR} 輪平均</div><div class="v">
         <span><i class="key"><i class="k1"></i></i><b>{err_a}</b> mm</span>
-        <span><i class="key"><i class="k2"></i></i><b>{err_b}</b> mm</span><small>8 個物體都算在內</small></div></div>
+        <span><i class="key"><i class="k2"></i></i><b>{err_b}</b> mm</span><small>8 個物體各自的 {NR} 輪平均，取最小到最大</small></div></div>
       <div><div class="m">夾取成功（{NR} 輪合計）</div><div class="v">
         <span><i class="key"><i class="k1"></i></i><b>{sum(ok_ra)}/{8 * NR}</b><small>每輪 {"、".join(map(str, ok_ra))}</small></span>
-        <span><i class="key"><i class="k2"></i></i><b>{sum(ok_rb)}/{8 * NR}</b><small>每輪 {"、".join(map(str, ok_rb))}</small></span><small>每輪都失敗：電鑽（兩邊）；有成有敗：{"、".join(flip_a)}（原本）、{"、".join(flip_b)}（流程一）</small></div></div>
-      <div><div class="m">感知時間（到得到 CAD 位姿為止）</div><div class="v">
-        <span><i class="key"><i class="k1"></i></i><b>{min(per_a)}–{max(per_a)}</b> s</span>
+        <span><i class="key"><i class="k2"></i></i><b>{sum(ok_rb)}/{8 * NR}</b><small>每輪 {"、".join(map(str, ok_rb))}</small></span><small>每輪都失敗：{"、".join(never)}（兩邊）；有成有敗：{"、".join(flip_a)}（原本）、{"、".join(flip_b)}（流程一）</small></div></div>
+      <div><div class="m">感知時間（到得到 CAD 位姿為止，{NR} 輪平均）</div><div class="v">
+        <span><i class="key"><i class="k1"></i></i><b>{min(per_a):.0f}–{max(per_a):.0f}</b> s</span>
         <span><i class="key"><i class="k2"></i></i><b>{min(per_b):.0f}–{max(per_b):.0f}</b> s</span><small>原本 = 掃描 + TRELLIS + 對齊</small></div></div>
     </div>
     <ol class="find">
-      <li><p><b>位姿：流程一準 {min(ratios):.0f}–{max(ratios):.0f} 倍，8 個都估對。</b>它的 CAD 就是真實模型，只差位姿；原本流程的 CAD 是生成的，還多了形狀誤差。魔術方塊在 {CAM_M} m 的場景相機下也估對了。</p></li>
-      <li><p><b>夾取：{NR} 輪合計原本 {sum(ok_ra)}/{8 * NR}、流程一 {sum(ok_rb)}/{8 * NR}。</b>電鑽兩邊每輪都失敗；流程一的電鑽位姿誤差不到 1 mm，所以問題在共用的接觸區域、ADAPT 和閉合。芥末瓶兩邊都有成有敗。原本流程生成的芥末瓶形狀本來就偏（TRELLIS 換了 3 個種子，輪廓 IoU 最高 {mus['silhouette_iou']:.2f}），另外香蕉、湯罐也各失敗一輪。</p></li>
-      <li><p><b>重跑：後段每次都一樣，差異全部來自渲染雜訊。</b>輸入相同時，N5K3、ADAPT 和物理模擬每次結果逐位元相同。但 Isaac Sim 每次渲染的彩色影像都有一點不同，沒有種子可以固定。這點雜訊讓位姿差了不到 1 mm，有時就足以換掉選到的夾法，讓成敗翻轉。所以單跑一次的成功率不可靠，要看多輪。</p></li>
-      <li><p><b>時間：流程一的感知快 {ratio_t[0]:.0f}–{ratio_t[1]:.0f} 倍。</b>SAM-6D 約 {min(per_b):.0f}–{max(per_b):.0f} 秒；原本流程要移動手臂拍照、跑 TRELLIS 再對齊，{min(per_a)}–{max(per_a)} 秒，TRELLIS 要重試的物體（{"、".join(retry)}）最慢。</p></li>
+      <li><p><b>位姿：流程一準 {min(ratios):.0f}–{max(ratios):.0f} 倍，8 個物體每一輪都估對。</b>流程一 {NR * 8} 次的誤差全部在 {min(min(ERR[o][B]) for o in OBJ):.1f}–{max(max(ERR[o][B]) for o in OBJ):.1f} mm。它的 CAD 就是真實模型，只差位姿；原本流程的 CAD 是生成的，還多了形狀誤差。</p></li>
+      <li><p><b>夾取：{NR} 輪合計原本 {sum(ok_ra)}/{8 * NR}、流程一 {sum(ok_rb)}/{8 * NR}，只差 {diff_ab} 次。</b>差距主要在芥末瓶：原本流程生成的形狀偏掉（TRELLIS 換了 3 個種子，輪廓 IoU 最高 {mus_iou:.2f}，中心平均差 {mus_center:.0f} mm），{NR} 輪只成功 {nsa['mustard_bottle']} 次；流程一成功 {nsb['mustard_bottle']} 次。電鑽兩邊 {NR} 輪都失敗；流程一的電鑽位姿誤差每輪都不到 {drill6:.1f} mm，所以問題在共用的接觸區域、ADAPT 和閉合，不在感知。</p></li>
+      <li><p><b>重跑：後段每次都一樣，差異全部來自渲染雜訊。</b>輸入相同時，N5K3、ADAPT 和物理模擬每次結果逐位元相同。但 Isaac Sim 每次渲染的彩色影像都有一點不同，沒有種子可以固定。這點雜訊讓流程一的位姿每輪只差 {dtb} mm，有時就足以換掉選到的夾法，讓成敗翻轉：兩邊各有 {len(flip_a)}、{len(flip_b)} 個物體在 {NR} 輪裡有成有敗。所以單跑一次的成功率不可靠，要看多輪。</p></li>
+      <li><p><b>時間：流程一的感知快 {ratio_t[0]:.0f}–{ratio_t[1]:.0f} 倍。</b>SAM-6D 約 {min(per_b):.0f}–{max(per_b):.0f} 秒；原本流程要移動手臂拍照、跑 TRELLIS 再對齊，{min(per_a):.0f}–{max(per_a):.0f} 秒，TRELLIS 要重試的物體（{"、".join(retry)}）最慢。</p></li>
       <li><p><b>代價是前提條件。</b>流程一需要和實物一致、有貼圖的 CAD，加上一台標定好的深度相機；原本流程只要 RGB 相機和手臂，能處理沒看過的物體。</p></li>
     </ol>
   </section>
@@ -351,14 +374,14 @@ td {{ font-family: var(--mono); }}
 
   <section aria-labelledby="pose">
     <h2 id="pose">位姿與形狀</h2>
-    <p>擺好位姿的 CAD 表面，到模擬裡真實物體表面的平均距離（基座座標，表面各取 30000 點）。這個量不受對稱影響，也能用在生成的 CAD 上。橫軸是對數刻度。</p>
+    <p>擺好位姿的 CAD 表面，到模擬裡真實物體表面的平均距離（基座座標，表面各取 30000 點）。這個量不受對稱影響，也能用在生成的 CAD 上。圓點是 {NR} 輪平均，淡色橫條是 {NR} 輪的最小到最大。橫軸是對數刻度。</p>
     <div class="chartbox">{err_svg}</div>
     <h3>為什麼場景相機放在 {CAM_M} m</h3>
-    <p>SAM-6D 先用 SAM 把影像切成候選區域，再跟 CAD 渲染出的範本比對。魔術方塊小而多色，相機在 0.94 m 和 0.57 m 時，候選裡沒有「整顆方塊」，只能選到一格貼紙，位姿差了 20 多公分。相機在 {CAM_M} m 時可以框到整顆方塊，在這個位置跑了 3 次都成功，所以兩個流程都固定用這台相機。其他 7 個物體在三種距離都估對。</p>
+    <p>SAM-6D 先用 SAM 把影像切成候選區域，再跟 CAD 渲染出的範本比對。魔術方塊小而多色，相機在 0.94 m 和 0.57 m 時，候選裡沒有「整顆方塊」，只能選到一格貼紙，位姿差了 20 多公分。相機在 {CAM_M} m 時可以框到整顆方塊，所以兩個流程都固定用這台相機；這次 {NR} 輪也每輪都估對（誤差 {min(ERR['rubiks_cube'][B]):.1f}–{max(ERR['rubiks_cube'][B]):.1f} mm）。其他 7 個物體在三種距離都估對。</p>
     <div class="fail">
       <figure><img src="img/rubiks_ism_far.jpg" alt="相機 0.94 米時的 SAM-6D 分割，只有一格綠色貼紙被框出" width="480" height="360"><figcaption>相機 0.94 m（方塊約 44 px）：只框到一格貼紙。失敗。</figcaption></figure>
       <figure><img src="img/rubiks_ism_near.jpg" alt="相機 0.57 米時的 SAM-6D 分割，只有一格貼紙被框出" width="480" height="360"><figcaption>相機 0.57 m（約 75 px）：又只框到一格貼紙。失敗。</figcaption></figure>
-      <figure><img src="img/rubiks_ism_v1.jpg" alt="相機 0.56 米時的 SAM-6D 分割，整顆方塊被框出" width="480" height="360"><figcaption>相機 {CAM_M} m（約 75 px，本頁用的相機）：整顆方塊被框出。誤差 {f1(R['rubiks_cube'][B]['pose']['est_to_gt_mean_mm'])} mm，夾取成功。</figcaption></figure>
+      <figure><img src="img/rubiks_ism_v1.jpg" alt="相機 0.56 米時的 SAM-6D 分割，整顆方塊被框出" width="480" height="360"><figcaption>相機 {CAM_M} m（約 75 px，本頁用的相機）：整顆方塊被框出。{NR} 輪平均誤差 {mean(ERR['rubiks_cube'][B]):.1f} mm，夾取成功 {nsb['rubiks_cube']}/{NR}。</figcaption></figure>
     </div>
   </section>
 
@@ -374,55 +397,55 @@ td {{ font-family: var(--mono); }}
       <tr><th scope="row">N5K3 接觸區域</th><td><span class="pill good">每次相同</span> 同一個擺好位姿的 CAD 跑 3 次，5 組輸出逐位元相同</td></tr>
       <tr><th scope="row">ADAPT + IK + 物理模擬</th><td><span class="pill good">每次相同</span> 同一組接觸區域夾 3 次，選到的夾法、關節角、物體最後的位置每一位數都相同</td></tr>
     </tbody></table></div>
-    <p><b>這次找到並修正了一個沒被種子控制到的地方。</b>SAM-6D 的分割和位姿兩步都會從 CAD 表面隨機取點。新版 trimesh 沒給種子時，每次都建一個全新的亂數產生器，前面設的種子管不到。所以同一張 RGB-D 跑兩次，位姿會差 0.1–0.16 mm、0.4°。現在把取樣的種子固定為 0，同一張 RGB-D 的位姿差降到 0.00006 mm。剩下這點差異來自 GPU 的浮點運算順序，可以忽略。本頁其他節的流程一數據（<code>runs/ctrl</code>）是修正前跑的；下表流程一的 {NR} 輪是修正後重跑的，每輪誤差都在 {errb_all} mm，跟修正前同一個範圍。</p>
+    <p><b>這次找到並修正了一個沒被種子控制到的地方。</b>SAM-6D 的分割和位姿兩步都會從 CAD 表面隨機取點。新版 trimesh 沒給種子時，每次都建一個全新的亂數產生器，前面設的種子管不到。所以同一張 RGB-D 跑兩次，位姿會差 0.1–0.16 mm、0.4°。現在把取樣的種子固定為 0，同一張 RGB-D 的位姿差降到 0.00006 mm。剩下這點差異來自 GPU 的浮點運算順序，可以忽略。本頁的 {NR} 輪都是修正後跑的。</p>
     <h3>{NR} 輪的結果</h3>
-    <p class="lede">圓點依序是第 1、2、3 輪的夾取成敗。誤差是 CAD 表面到真值的平均距離。位移差是第 2、3 輪的物體位置跟第 1 輪差多少，取較大的那個。</p>
+    <p class="lede">圓點依序是第 1 到 {NR} 輪的夾取成敗。誤差是 CAD 表面到真值的平均距離，格式為 {NR} 輪平均（最小–最大）。位移差是第 2 到 {NR} 輪的物體位置跟第 1 輪差多少，取最大的那個。</p>
     <div class="tablewrap"><table><thead>
-      <tr><th></th><th colspan="3" class="grp"><span class="key"><i class="k1"></i>原本流程</span></th><th colspan="3" class="grp"><span class="key"><i class="k2"></i>流程一（修正後）</span></th></tr>
+      <tr><th></th><th colspan="3" class="grp"><span class="key"><i class="k1"></i>原本流程</span></th><th colspan="3" class="grp"><span class="key"><i class="k2"></i>流程一</span></th></tr>
       <tr><th>物體</th><th>夾取</th><th>誤差 mm</th><th>位移差 mm</th><th>夾取</th><th>誤差 mm</th><th>位移差 mm</th></tr></thead>
       <tbody>{"".join(rep_rows)}</tbody></table></div>
-    <p>流程一每輪的位置差 {dtb} mm。原本流程除了電鑽以外，每輪差 {min(dta):.1f}–{max(dta):.1f} mm；電鑽有一輪 TRELLIS 換成另一個種子的形狀，輪廓 IoU {drill_bad['iou_base']:.2f} → {drill_bad['iou']:.2f}，位置差 {drill_bad['pose_dt_mm']:.0f} mm。流程一修正前的 {NR} 輪也一樣：每輪成功 {"、".join(map(str, ok_rb0))} 個，只有{"、".join(flip_b0)}翻轉。</p>
+    <p>流程一每輪的位置差 {dtb} mm。原本流程在 TRELLIS 沒換種子的物體上，每輪差 {min(dta):.1f}–{max(dta):.1f} mm；{"、".join(ZH[o] for o in SEEDJUMP)}有輪次換了保留的種子，形狀跟著變。電鑽第 {RUNS.index(os.path.relpath(drill_bad['round'], ROOT)) + 1} 輪就是這樣：輪廓 IoU {drill_bad['iou_base']:.2f} → {drill_bad['iou']:.2f}，位置差 {drill_bad['pose_dt_mm']:.0f} mm。</p>
     <h3>雜訊在哪裡被放大</h3>
     <ul class="limits">
-      <li><b>掃描視角。</b>原本流程先從正上方拍一張估物體大小，再規劃斜拍的距離。芥末瓶有一輪估出的半徑是 41.2 mm（另兩輪 37.4、37.8 mm），斜拍距離就從 0.42 m 變成 0.48 m，後面的照片全都不同。</li>
-      <li><b>TRELLIS 保留哪個種子。</b>輪廓 IoU 低於 0.85 時會依序試 42、43、44，留 IoU 最高的一個。IoU 差一點點，留下的種子就換了（芥末瓶 44 → 43、電鑽 44 → 42），形狀跟著變。</li>
-      <li><b>對稱物體的朝向。</b>棒球、湯罐繞對稱軸轉幾度到 180°，表面幾乎不變，所以誤差不受影響，但接觸區域是在轉過的 CAD 上算的，結果不同。</li>
-      <li><b>ADAPT 挑哪一組。</b>位姿差不到 1 mm，接觸區域就會變，第一個可行的候選組可能換掉。流程一的芥末瓶就是這樣：位姿每輪只差 0.2 mm，夾取卻是 {"、".join("成功" if x[0] else "失敗" for x in mus6)}。</li>
+      <li><b>掃描視角。</b>原本流程先從正上方拍一張估物體大小，再規劃斜拍的距離。芥末瓶第 {mus_view_i} 輪的斜拍距離是 0.42 m，其他 {NR - 1} 輪都是 0.48 m，後面的照片全都不同（遮罩 IoU 最低 {mus_view['mask_iou_min']:.2f}）。</li>
+      <li><b>TRELLIS 保留哪個種子。</b>輪廓 IoU 低於 0.85 時會依序試 42、43、44，留 IoU 最高的一個。IoU 差一點點，留下的種子就換了：芥末瓶 {NR} 輪留下的是 {"、".join(map(str, mus_kept))}，電鑽第 {RUNS.index(os.path.relpath(drill_bad['round'], ROOT)) + 1} 輪從 {drill_bad['kept_seed_base']} 換成 {drill_bad['kept_seed']}。</li>
+      <li><b>對稱物體的朝向。</b>棒球每輪的朝向跟第 1 輪差到 {max(bb_rot):.0f}°，但表面幾乎不變，誤差都在 {min(bb_err):.1f}–{max(bb_err):.1f} mm。接觸區域是在轉過的 CAD 上算的，所以結果不同。</li>
+      <li><b>ADAPT 挑哪一組。</b>位姿差不到 1 mm，接觸區域就會變，第一個可行的候選組可能換掉。流程一的芥末瓶位姿每輪最多只差 {mus6_dt:.2f} mm，夾取卻是 {"".join("✓" if s else "✕" for s in SUC["mustard_bottle"][B])}；湯罐最多差 {soup6_dt:.2f} mm，夾取是 {"".join("✓" if s else "✕" for s in SUC["soup_can"][B])}。</li>
     </ul>
     <p class="lede">要讓每次結果完全一樣，唯一的辦法是第一輪把相機影像存下來，之後每輪都用同一批影像。但這樣就測不到渲染雜訊對流程的影響了，所以這次沒有這樣做。</p>
   </section>
 
   <section aria-labelledby="grasp">
     <h2 id="grasp">夾取</h2>
-    <p>成功 = 物體原點抬高至少 8 cm（目標 15 cm）。兩邊的場景、手臂起始姿勢和後段程式都相同。左欄是第 1 輪（<code>runs/ctrl</code>）的細節，圓點是 <code>runs/ctrl</code>、<code>ctrl_rep2</code>、<code>ctrl_rep3</code> 這 {NR} 輪的成敗（流程一是 SAM-6D 修正前跑的，見「重跑一致性」）。</p>
-    <div class="tablewrap"><table class="grasp"><thead><tr><th>物體</th><th><span class="key"><i class="k1"></i>原本流程</span>（第 1 輪）</th><th>{NR} 輪</th><th><span class="key"><i class="k2"></i>流程一</span>（第 1 輪）</th><th>{NR} 輪</th></tr></thead>
+    <p>成功 = 物體原點抬高至少 8 cm（目標 15 cm）。兩邊的場景、手臂起始姿勢和後段程式都相同。圓點依序是第 1 到 {NR} 輪。</p>
+    <div class="tablewrap"><table class="grasp"><thead><tr><th>物體</th><th><span class="key"><i class="k1"></i>原本流程</span>（{NR} 輪）</th><th><span class="key"><i class="k2"></i>流程一</span>（{NR} 輪）</th></tr></thead>
     <tbody>{"".join(grasp_rows)}</tbody></table></div>
   </section>
 
   <section aria-labelledby="time">
     <h2 id="time">感知時間</h2>
-    <p>從開始到得到「擺好位姿的 CAD」為止。原本流程 = 手臂掃描拍照 + TRELLIS + 對齊；流程一 = SAM-6D。{"、".join(retry)}的 TRELLIS 重試了 3 次，對齊也比較久。</p>
+    <p>從開始到得到「擺好位姿的 CAD」為止。原本流程 = 手臂掃描拍照 + TRELLIS + 對齊；流程一 = SAM-6D。圓點是 {NR} 輪平均，淡色橫條是最小到最大。{"、".join(retry)}的 TRELLIS 每輪都試了 3 個種子，對齊也比較久。</p>
     <div class="chartbox">{time_svg}</div>
   </section>
 
   <section aria-labelledby="before">
     <h2 id="before">跟控制前比</h2>
-    <p>上一版的兩個流程用的是不同場景：原本流程的目標物放在標籤板外，旁邊還有兩個其他物體；流程一的物體單獨在板中央，相機在 0.57 m；兩邊各用每個物體自己的標定檔。統一條件後，第 1 輪的夾取從 {old_ok_a}/8 比 {old_ok_b}/8 變成 {n_ok_a}/8 比 {n_ok_b}/8。流程一多成功的是魔術方塊，因為相機換到 {CAM_M} m。原本流程失敗的還是芥末瓶和電鑽，但芥末瓶的原因變了：之前位姿誤差 {OLD['mustard_bottle']['scan2cad']['pose']['est_to_gt_mean_mm']:.1f} mm 還是夾空，這次換了場景，TRELLIS 拿到的照片不同，生成的形狀偏掉（中心差 {mus['pose']['center_err_mm']:.0f} mm）。</p>
+    <p>上一版的兩個流程用的是不同場景：原本流程的目標物放在標籤板外，旁邊還有兩個其他物體；流程一的物體單獨在板中央，相機在 0.57 m；兩邊各用每個物體自己的標定檔，各跑一次。那一次的夾取是 {old_ok_a}/8 比 {old_ok_b}/8；統一條件後的 {NR} 輪合計是 {sum(ok_ra)}/{8 * NR} 比 {sum(ok_rb)}/{8 * NR}。流程一的魔術方塊從失敗變成 {nsb['rubiks_cube']}/{NR}，因為相機換到 {CAM_M} m。原本流程的芥末瓶失敗原因變了：之前位姿誤差 {OLD['mustard_bottle']['scan2cad']['pose']['est_to_gt_mean_mm']:.1f} mm 還是夾空，這次換了場景，TRELLIS 拿到的照片不同，生成的形狀偏掉（中心平均差 {mus_center:.0f} mm）。</p>
     <div class="tablewrap"><table><thead>
       <tr><th></th><th colspan="2" class="grp">原本流程</th><th colspan="2" class="grp">流程一</th></tr>
-      <tr><th>物體</th><th>誤差 mm（前 → 後）</th><th>夾取</th><th>誤差 mm（前 → 後）</th><th>夾取</th></tr></thead>
+      <tr><th>物體</th><th>誤差 mm（前 → {NR} 輪平均）</th><th>夾取（前 → {NR} 輪）</th><th>誤差 mm（前 → {NR} 輪平均）</th><th>夾取（前 → {NR} 輪）</th></tr></thead>
       <tbody>{"".join(old_rows)}</tbody></table></div>
   </section>
 
   <section aria-labelledby="detail">
     <h2 id="detail">詳細數據</h2>
-    <h3>位姿 / 形狀（mm）</h3>
+    <h3>位姿 / 形狀（mm，{NR} 輪平均）</h3>
     <p class="lede">CAD→真值：CAD 表面離真實表面多遠（準確度）。真值→CAD：真實表面有沒有被 CAD 涵蓋（完整度）。格式為平均 / 95%。輪廓 IoU 是原本流程自己的對齊分數，score 是 SAM-6D 的位姿分數。</p>
     <div class="tablewrap"><table><thead>
       <tr><th></th><th colspan="4" class="grp">原本流程</th><th colspan="4" class="grp">流程一</th></tr>
       <tr><th>物體</th><th>CAD→真值</th><th>真值→CAD</th><th>中心</th><th>輪廓 IoU</th><th>CAD→真值</th><th>真值→CAD</th><th>中心</th><th>score</th></tr></thead>
       <tbody>{"".join(det)}</tbody></table></div>
-    <h3>時間（秒）</h3>
+    <h3>時間（秒，{NR} 輪平均）</h3>
     <p class="lede">原本流程的「整條」含兩次 Isaac Sim 啟動；流程一的步驟時間不含 Isaac Sim 啟動（約 1 分鐘、只啟動一次）。</p>
     <div class="tablewrap"><table><thead>
       <tr><th></th><th colspan="6" class="grp">原本流程</th><th colspan="4" class="grp">流程一</th></tr>
@@ -433,7 +456,7 @@ td {{ font-family: var(--mono); }}
   <section aria-labelledby="lim">
     <h2 id="lim">這次比較的限制</h2>
     <ul class="limits">
-      <li><b>每個流程只跑了 {NR} 輪。</b>有些物體的成敗會因渲染雜訊翻轉，{NR} 輪只能看出哪些物體不穩定，還算不出可靠的成功率。</li>
+      <li><b>夾取成功率的差距還不夠大。</b>{NR} 輪合計 {sum(ok_ra)}/{8 * NR} 比 {sum(ok_rb)}/{8 * NR}，只差 {diff_ab} 次，主要是芥末瓶。每個物體只有 {NR} 次，一次就是 20%，成敗又會因渲染雜訊翻轉，所以不能據此說流程一「夾得比較好」。比較確定的差距是位姿誤差和感知時間，這兩項在每一輪、每個物體都是流程一較好。</li>
       <li><b>只測了「單一物體、沒有其他物體」的場景。</b>雜物對分割（SAM3、SAM-6D）的干擾不在這次比較裡。</li>
       <li><b>渲染的彩色影像每次有微小差異</b>，沒辦法固定，所以兩個流程都做不到每次結果完全一樣。</li>
       <li><b>流程一用的 CAD 就是模擬裡的物體</b>，是 SAM-6D 的最佳情況；實際物體和 CAD 會有落差。</li>
@@ -443,8 +466,8 @@ td {{ font-family: var(--mono); }}
   </section>
 
   <footer class="src">
-    <div>資料：<code>runs/ctrl/scan2cad_&lt;物體&gt;/</code>、<code>runs/ctrl/sam6d_&lt;物體&gt;/</code>、<code>runs/ctrl/logs/</code>（由 <code>compare/run_controlled.sh</code> 產生）；重跑：原本流程 <code>runs/ctrl</code>、<code>runs/ctrl_rep2</code>、<code>runs/ctrl_rep3</code>，流程一（修正後）<code>runs/ctrl_s6_r1..3</code>；控制前的結果在 <code>compare/results.json</code></div>
-    <div>計算：<code>compare/compare_flows.py --ctrl runs/ctrl</code> → <code>runs/ctrl/results.json</code>；重跑比較：<code>compare/repeatability.py</code> → <code>compare/repeatability*.md</code>；網頁：<code>compare/make_page.py</code></div>
+    <div>資料：<code>runs/final_r1</code> … <code>runs/final_r{NR}</code>，每輪底下有 <code>scan2cad_&lt;物體&gt;/</code>、<code>sam6d_&lt;物體&gt;/</code>、<code>logs/</code>（由 <code>compare/run_rounds.sh</code> 產生，每輪呼叫 <code>compare/run_controlled.sh</code>）；控制前的結果在 <code>compare/results.json</code></div>
+    <div>計算：每輪 <code>compare/compare_flows.py --ctrl runs/final_r&lt;i&gt;</code> → <code>results.json</code>；{NR} 輪統計：<code>compare/aggregate_rounds.py</code> → <code>compare/final_summary.md</code>；重跑比較：<code>compare/repeatability.py</code> → <code>compare/final_5rounds.md</code>；網頁：<code>compare/make_page.py</code></div>
   </footer>
 </main>
 <div id="tip" role="tooltip" hidden></div>
