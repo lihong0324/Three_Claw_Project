@@ -1,9 +1,9 @@
 # ============================================================
 # 兩個流程的比較（用已經跑完的結果，不重跑）
 #
-#   原本流程（scan2cad）  test/full8/runs/<物體>/   腕部相機多視角 RGB -> visual hull + TRELLIS 生成 CAD -> 對齊 -> N5K3 -> ADAPT 夾取
-#   流程一（SAM-6D）     runs/sam6d_<物體>/         已知 CAD + 一張場景 RGB-D -> SAM-6D 位姿 -> N5K3 -> ADAPT 夾取（場景相機 0.94 m）
-#                        runs/sam6d_<物體>_near/    同上，場景相機拉近到 0.57 m（sam6d_<物體>_near.json；results.json 的 "sam6d_near"）
+#   原本流程（scan2cad）  <輪>/scan2cad_<物體>/   腕部相機多視角 RGB -> visual hull + TRELLIS 生成 CAD -> 對齊 -> N5K3 -> ADAPT 夾取
+#   流程一（SAM-6D）     <輪>/sam6d_<物體>/      已知 CAD + 一張場景 RGB-D -> SAM-6D 位姿 -> N5K3 -> ADAPT 夾取
+#   <輪> = compare/run_controlled.sh 的輸出（同一個場景檔、同一份標定、同一組種子）
 #
 # 指標（兩邊同一套，模擬真值只在這裡事後使用）：
 #   位姿 / 形狀  擺好的 CAD（基座座標）跟真值網格的雙向表面距離：
@@ -14,9 +14,9 @@
 #   時間        各步驟秒數（Isaac Sim 啟動不計入步驟）
 #
 # 用法（scan2cad 環境：trimesh / scipy）：
-#   ~/miniconda3/envs/scan2cad/bin/python compare/compare_flows.py   -> compare/results.json、compare/report.md
-#   ~/miniconda3/envs/scan2cad/bin/python compare/compare_flows.py --ctrl runs/ctrl
-#       控制變因固定的版本（compare/run_controlled.sh：同一個場景檔、同一份標定、同一組種子）-> runs/ctrl/results.json
+#   ~/miniconda3/envs/scan2cad/bin/python compare/compare_flows.py --ctrl runs/final_r1
+#       -> runs/final_r1/results.json、report_tables.md
+#   （compare/results.json、report_tables.md 是控制變因固定之前的舊結果，只留著給網頁的「控制前」一節用）
 # ============================================================
 
 import json
@@ -28,7 +28,6 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 OBJECTS = ["banana", "baseball", "cookie_box", "mug", "mustard_bottle", "power_drill", "rubiks_cube", "soup_can"]
-SCAN = os.path.join(ROOT, "test", "full8")
 N_SAMPLES = 30000
 
 
@@ -93,9 +92,8 @@ def scan2cad_times(log):
     return t
 
 
-def flow_scan2cad(o, run=None, log=None):
+def flow_scan2cad(run, log):
     import trimesh
-    run = run or os.path.join(SCAN, "runs", o)
     est = trimesh.load(os.path.join(run, "cad", "object_robot_base_frame.stl"), force="mesh")
     ps = json.load(open(os.path.join(run, "cad", "pose_and_scale.json")))
     res = json.load(open(os.path.join(run, "grasp", "result.json"), encoding="utf-8"))
@@ -104,12 +102,11 @@ def flow_scan2cad(o, run=None, log=None):
                       "slip_mm": hold_slip(os.path.join(run, "grasp"), "保持"), "hold_s": 2.0,
                       "candidate": res["candidate"], "mode": res["mode"], "n_regions": res["n_regions"],
                       "relax": res.get("relax")},
-            "times": scan2cad_times(log or os.path.join(SCAN, "logs", f"{o}.log"))}
+            "times": scan2cad_times(log)}
 
 
-def flow_sam6d(o, suffix="", run=None):
+def flow_sam6d(run):
     import trimesh
-    run = run or os.path.join(ROOT, "runs", f"sam6d_{o}{suffix}")
     est = trimesh.load(os.path.join(run, "cad", "object_base_frame.stl"), force="mesh")
     pose = json.load(open(os.path.join(run, "sam6d", "result", "pose.json")))
     out = {"pose": surface_metrics(est, gt_mesh(run, True)), "sam6d_score": pose.get("score"),
@@ -123,26 +120,9 @@ def flow_sam6d(o, suffix="", run=None):
         out["times"] = {k: v for k, v in r["timings"]}
         out["scene_camera_err"] = {k: r["evaluation"].get(k) for k in ("scene_camera_pos_err_mm", "scene_camera_rot_err_deg")}
     else:
-        note = ("ADAPT：五組候選都沒有可達的夾法（SAM-6D 分割只抓到一格貼紙，位姿錯）" if (o, suffix, run) == ("rubiks_cube", "", None)
-                else "沒有 result.json，流程沒有跑到夾取結束（見 timeline.jsonl）")
-        out["grasp"] = {"success": False, "note": note}
+        out["grasp"] = {"success": False, "note": "沒有 result.json，流程沒有跑到夾取結束（見 timeline.jsonl）"}
         tl = [json.loads(s) for s in open(os.path.join(run, "timeline.jsonl"), encoding="utf-8") if s.strip()]
         out["times"] = {e["timing"][0]: e["timing"][1] for e in tl if e.get("timing")}
-    return out
-
-
-def sam6d_repeat(a, b):
-    """同一個場景相機拍兩次、各跑一次 SAM-6D：輸入影像差多少、相機座標下的位姿差多少"""
-    from PIL import Image
-    out = {}
-    for f in ("rgb", "depth"):
-        x = np.asarray(Image.open(os.path.join(a, "sam6d", "scene", f"{f}.png")), float)
-        y = np.asarray(Image.open(os.path.join(b, "sam6d", "scene", f"{f}.png")), float)
-        out[f"{f}_mean_abs"], out[f"{f}_max_abs"] = float(np.abs(x - y).mean()), float(np.abs(x - y).max())
-    pa, pb = (json.load(open(os.path.join(r, "sam6d", "result", "pose.json"))) for r in (a, b))
-    Ra, Rb = np.asarray(pa["R"], float), np.asarray(pb["R"], float)
-    out["dt_mm"] = float(np.linalg.norm(np.asarray(pa["t_mm"], float) - np.asarray(pb["t_mm"], float)))
-    out["dR_deg"] = float(np.degrees(np.arccos(np.clip((np.trace(Ra.T @ Rb) - 1) / 2, -1, 1))))
     return out
 
 
@@ -153,28 +133,13 @@ def fmt(v, d=1):
 def main():
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ctrl", default=None, help="compare/run_controlled.sh 的輸出（例如 runs/ctrl）：兩邊同場景、同標定、同種子；"
+    ap.add_argument("--ctrl", required=True, help="compare/run_controlled.sh 的輸出（例如 runs/final_r1）：兩邊同場景、同標定、同種子；"
                     "結果寫到那個資料夾的 results.json / report_tables.md")
     args = ap.parse_args()
-    if args.ctrl:
-        C = os.path.abspath(args.ctrl)
-        objs = [o for o in OBJECTS if os.path.isdir(os.path.join(C, f"scan2cad_{o}")) and os.path.isdir(os.path.join(C, f"sam6d_{o}"))]
-        res = {o: {"scan2cad": flow_scan2cad(o, os.path.join(C, f"scan2cad_{o}"), os.path.join(C, "logs", f"scan2cad_{o}.log")),
-                   "sam6d": flow_sam6d(o, run=os.path.join(C, f"sam6d_{o}"))} for o in objs}
-        for o in objs:                      # 重跑一致性：之前 runs/sam6d_<物體>_cam562（同場景、同相機，只有標定檔不同）
-            prev = os.path.join(ROOT, "runs", f"sam6d_{o}_cam562")
-            if os.path.isdir(prev):
-                res[o]["sam6d_prev"] = flow_sam6d(o, run=prev)
-                res[o]["sam6d_repeat"] = sam6d_repeat(prev, os.path.join(C, f"sam6d_{o}"))
-        dst = C
-    else:
-        res = {o: {"scan2cad": flow_scan2cad(o), "sam6d": flow_sam6d(o)} for o in OBJECTS}
-        for o in OBJECTS:                      # 近鏡頭（有跑才加）
-            if os.path.isdir(os.path.join(ROOT, "runs", f"sam6d_{o}_near")):
-                res[o]["sam6d_near"] = flow_sam6d(o, "_near")
-        if os.path.isdir(os.path.join(ROOT, "runs", "sam6d_rubiks_cube_near_v1")):   # 魔術方塊：相機再近 8 mm 的那一次
-            res["rubiks_cube"]["sam6d_near_v1"] = flow_sam6d("rubiks_cube", "_near_v1")
-        dst = HERE
+    dst = os.path.abspath(args.ctrl)
+    objs = [o for o in OBJECTS if os.path.isdir(os.path.join(dst, f"scan2cad_{o}")) and os.path.isdir(os.path.join(dst, f"sam6d_{o}"))]
+    res = {o: {"scan2cad": flow_scan2cad(os.path.join(dst, f"scan2cad_{o}"), os.path.join(dst, "logs", f"scan2cad_{o}.log")),
+               "sam6d": flow_sam6d(os.path.join(dst, f"sam6d_{o}"))} for o in objs}
     json.dump(res, open(os.path.join(dst, "results.json"), "w"), indent=1, ensure_ascii=False)
     L = []
     L.append("| 物體 | 原本：CAD→真值 平均 / 95% | 原本：真值→CAD 平均 / 95% | 原本：中心 | 流程一：CAD→真值 平均 / 95% | 流程一：真值→CAD 平均 / 95% | 流程一：中心 |")

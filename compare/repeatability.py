@@ -86,7 +86,7 @@ def sam6d_round(rd, o):
     else:                                  # 只跑流程一的輪（沒有 compare_flows.py --ctrl 的 results.json）：同一套評估
         sys.path.insert(0, HERE)
         import compare_flows
-        res = compare_flows.flow_sam6d(o, run=run)
+        res = compare_flows.flow_sam6d(run)
     return {"run": run, "R": np.asarray(p["R"], float), "t": np.asarray(p["t_mm"], float), "score": p["score"],
             "err": res["pose"]["est_to_gt_mean_mm"], "success": r["result"]["success"], "rise": r["result"]["rise_m"] * 1000,
             "cand": r["candidate"], "mode": r["mode"]}

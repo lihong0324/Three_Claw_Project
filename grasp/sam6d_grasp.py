@@ -1,7 +1,7 @@
 # ============================================================
 # 流程一：已知 CAD + 場景 RGB-D -> SAM-6D 位姿 -> N5K3 接觸區域 -> ADAPT 夾取（同一個 Isaac 世界）
 #
-#   場景      scan2cad/configs/scenes/sam6d_<物體>.json：木紋桌、4 個 AprilTag、物體在標籤板中央、固定的場景 RGB-D 相機
+#   場景      scan2cad/configs/scenes/sam6d_<物體>_cam562.json：木紋桌、4 個 AprilTag、物體在標籤板中央、固定的場景 RGB-D 相機
 #   1 輸入    sim_server scene_capture -> RGB、深度（mm）、內參 K；CAD = FR3_pipeline/samples/<物體>/cad（有貼圖）
 #             場景相機外參：畫面裡的 AprilTag PnP（相機 -> 板）+ scan2cad 的標定 base_T_board（板 -> 基座）
 #   2 SAM-6D  FR3_pipeline/Run_SAM6D.sh（分割 + 位姿 + RGB-D 一致性檢查）-> T_camera_cad -> 基座座標
@@ -119,7 +119,6 @@ def detect_small_tags(rgb, board):
 
 def scene_extrinsics(rgb, K, board, base_T_board):
     """場景相機外參：AprilTag PnP（camera_T_board）+ 標定的 base_T_board -> base_T_camera（OpenCV 軸）"""
-    import cv2
     import vision as vis
     dets = detect_small_tags(rgb, board)
     T_cb, rmse = vis.pnp(board, K, np.zeros(5), dets)
@@ -168,7 +167,7 @@ def evaluate(out, mesh_base, T_base_cam):
 
 def main():
     ap = argparse.ArgumentParser(description="流程一：已知 CAD + 場景 RGB-D -> SAM-6D -> N5K3 -> ADAPT 夾取")
-    ap.add_argument("object", help="物體（FR3_pipeline/samples/<物體>/ 的 CAD、scan2cad/configs/scenes/sam6d_<物體>.json）")
+    ap.add_argument("object", help="物體（FR3_pipeline/samples/<物體>/ 的 CAD、scan2cad/configs/scenes/sam6d_<物體>_cam562.json）")
     ap.add_argument("--run", default=None, help="輸出資料夾（預設 runs/sam6d_<物體>，要是新的）")
     ap.add_argument("--scene", default=None)
     ap.add_argument("--calib", default=None, help="scan2cad 的標定（base_T_board），預設 scan2cad/configs/calibration/<物體>.json")
@@ -180,7 +179,7 @@ def main():
     obj = args.object
     name = args.name or f"{obj}_sam6d"
     out = os.path.abspath(args.run or os.path.join(ROOT, "runs", f"sam6d_{obj}"))
-    scene = os.path.abspath(args.scene or os.path.join(SCAN2CAD, "configs", "scenes", f"sam6d_{obj}.json"))
+    scene = os.path.abspath(args.scene or os.path.join(SCAN2CAD, "configs", "scenes", f"sam6d_{obj}_cam562.json"))
     calib = args.calib or os.path.join(SCAN2CAD, "configs", "calibration", f"{obj}.json")
     sample = os.path.join(FR3, "samples", obj)
     for p in (scene, calib, os.path.join(sample, "job.json")):

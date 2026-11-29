@@ -172,7 +172,7 @@ def adapt_pick(npz, cands, origin, R_obj, B, top_z, reach, q_home):
 
     def first_reachable(plans):
         for i, p in enumerate(plans):
-            ex, why = feasible(p, origin, top_z, reach, q_home)
+            ex, _ = feasible(p, origin, top_z, reach, q_home)
             if ex is not None:
                 return i, ex
         return None, None
