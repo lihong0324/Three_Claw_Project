@@ -1,0 +1,3 @@
+[submodule "FR3_pipeline"]
+	path = FR3_pipeline
+	url = https://github.com/Alice921029/FR3_pipeline.git
