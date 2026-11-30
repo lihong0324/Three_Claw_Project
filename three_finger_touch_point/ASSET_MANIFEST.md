@@ -8,7 +8,7 @@ them at the paths below before running inference. Neither `git clone` nor
 `pip install -e .` downloads them.
 
 Hugging Face: [`lihong0324/three-claw-contact-model`](https://huggingface.co/lihong0324/three-claw-contact-model)
-(currently private; same paths as below, relative to `assets/`). From the
+(public, no sign-in needed; same paths as below, relative to `assets/`). From the
 Three_Claw_Project root, `bash scripts/fetch_weights.sh` downloads all three
 from Hugging Face, falls back to the GitLab package below, and checks SHA256.
 

@@ -101,7 +101,7 @@ bash scripts/fetch_weights.sh
 
 腳本會把三個檔案放到正確位置並核對 SHA256，已經下載好的檔案會跳過。只需要 `curl`，不用另外裝套件。
 
-這個 Hugging Face repo 目前是私人的，要先用有權限的帳號登入（`hf auth login`，或設環境變數 `HF_TOKEN`），腳本會自動用登入的 token。
+這個 Hugging Face repo 是公開的，不用登入。
 
 Hugging Face 下載不到的話，實驗室成員可以改從實驗室 GitLab 下載（`itri/three_finger_grasp` 專案 Package Registry 的 `contact-model-assets 1.0.0`）：
 

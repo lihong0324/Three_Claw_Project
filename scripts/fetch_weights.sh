@@ -9,7 +9,7 @@
 # 用法（專案根目錄）：
 #   bash scripts/fetch_weights.sh
 #
-# Hugging Face 的 repo 是私人的時候，要先 `hf auth login`（或設 HF_TOKEN），帳號要有這個 repo 的權限。
+# Hugging Face 的 repo 是公開的，不用登入。有 `hf auth login` 的 token 或 HF_TOKEN 的話會一起帶上。
 # 改用實驗室 GitLab 的話（要在實驗室網路或 VPN 裡）：
 #   read -rsp 'GitLab token: ' GITLAB_TOKEN; echo; export GITLAB_TOKEN   # 不顯示、不留在指令歷史
 #   bash scripts/fetch_weights.sh
@@ -71,7 +71,7 @@ explain_hf() {
       if [[ -n "$HF_TOKEN" ]]; then
         echo "  Hugging Face（$1）：token 無效或過期，或你的帳號沒有 $HF_REPO 的權限。"
       else
-        echo "  Hugging Face（$1）：$HF_REPO 目前不公開，要先 \`hf auth login\` 或設 HF_TOKEN。"
+        echo "  Hugging Face（$1）：找不到 $HF_REPO，或它改成不公開了（不公開時要先 \`hf auth login\` 或設 HF_TOKEN）。"
       fi ;;
     000) echo "  Hugging Face：連不到 huggingface.co。" ;;
     hash) echo "  Hugging Face：下載的檔案 SHA256 不對，可能沒下載完整。" ;;
