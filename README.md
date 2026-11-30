@@ -81,7 +81,7 @@ repo 裡沒有附權重，要自己放到下面這些位置：
 | 檔案 | 用途 | 去哪裡拿 |
 |---|---|---|
 | `scan2cad/weights/sam3.pt` | 偵測物體 | Hugging Face 的 `facebook/sam3`（要先申請存取權，見下面） |
-| `three_finger_touch_point/assets/checkpoints/contact_prior_k3.pkl` | 接觸點生成 | 實驗室 GitLab，用 `scripts/fetch_weights.sh` 下載（見下面） |
+| `three_finger_touch_point/assets/checkpoints/contact_prior_k3.pkl` | 接觸點生成 | Hugging Face 的 `lihong0324/three-claw-contact-model`，用 `scripts/fetch_weights.sh` 下載（見下面） |
 | `three_finger_touch_point/assets/checkpoints/pointnet2_ssg_wo_normals.pth` | 接觸點生成 | 同上 |
 | `three_finger_touch_point/assets/memory_banks/memory_bank_train.pt` | 接觸點生成 | 同上 |
 
@@ -93,7 +93,17 @@ hf auth login                                                     # 貼上 Huggi
 hf download facebook/sam3 sam3.pt --local-dir scan2cad/weights    # 3.4 GB
 ```
 
-**接觸點**：三個權重放在實驗室 GitLab 的 Package Registry（`itri/three_finger_grasp` 專案的 `contact-model-assets 1.0.0`）。下載方法：
+**接觸點**：三個權重放在 Hugging Face 的 [`lihong0324/three-claw-contact-model`](https://huggingface.co/lihong0324/three-claw-contact-model)。在專案資料夾裡執行：
+
+```bash
+bash scripts/fetch_weights.sh
+```
+
+腳本會把三個檔案放到正確位置並核對 SHA256，已經下載好的檔案會跳過。只需要 `curl`，不用另外裝套件。
+
+這個 Hugging Face repo 目前是私人的，要先用有權限的帳號登入（`hf auth login`，或設環境變數 `HF_TOKEN`），腳本會自動用登入的 token。
+
+Hugging Face 下載不到的話，實驗室成員可以改從實驗室 GitLab 下載（`itri/three_finger_grasp` 專案 Package Registry 的 `contact-model-assets 1.0.0`）：
 
 1. 登入[實驗室 GitLab](http://miislab-gitlab.synology.me:32769)，到 User Settings → Access Tokens 建一個 token，權限勾 `read_api`。
 2. 在專案資料夾裡執行（要在實驗室網路或 VPN 裡）。token 用 `read` 輸入，畫面不會顯示，也不會留在指令歷史裡：
@@ -103,9 +113,9 @@ hf download facebook/sam3 sam3.pt --local-dir scan2cad/weights    # 3.4 GB
    unset GITLAB_TOKEN
    ```
 
-腳本會把三個檔案放到正確位置並核對 SHA256，已經下載好的檔案會跳過。
-出現 403 或 404 的話，表示你的帳號沒有 `itri/three_finger_grasp` 的權限（至少要 Reporter），請專案負責人把你加進去。
-沒有 GitLab 帳號的話，跟專案成員拿這三個檔案，放好後再跑一次腳本，它會幫你核對 SHA256。
+有設 `GITLAB_TOKEN` 時，腳本會先試 Hugging Face，下載不到再改用 GitLab。兩邊都失敗的話，會分別印出原因。
+GitLab 出現 403 或 404 的話，表示你的帳號沒有 `itri/three_finger_grasp` 的權限（至少要 Reporter），請專案負責人把你加進去。
+都拿不到的話，跟專案成員拿這三個檔案，放好後再跑一次腳本，它會幫你核對 SHA256。
 檔案清單和 SHA256 也寫在 [`ASSET_MANIFEST.md`](three_finger_touch_point/ASSET_MANIFEST.md)。
 
 拿不到 SAM3 的話，棒球可以改用 YOLOE 偵測，執行時加上 `SCAN=scan2cad/configs/scans/multi_baseball_yoloe.json`。
@@ -320,7 +330,7 @@ ROUNDS="1 2 3 4 5" compare/run_rounds.sh    # 跑 5 輪並統計 → runs/final_
 
 ```
 run_full_pipeline.sh      一行指令跑完原本流程的四步
-scripts/fetch_weights.sh  從實驗室 GitLab 下載接觸點權重
+scripts/fetch_weights.sh  下載接觸點權重（Hugging Face，下載不到改用實驗室 GitLab）
 assets/robot/             手臂和三指夾爪的模型
 scan2cad/                 原本流程第 1 步：掃描 → CAD（含模擬器程式、設定檔、權重）
 three_finger_touch_point/ 接觸點生成模型（兩個流程共用）

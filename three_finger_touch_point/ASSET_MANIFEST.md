@@ -7,6 +7,11 @@ These files are excluded from Git. Download all three files separately and place
 them at the paths below before running inference. Neither `git clone` nor
 `pip install -e .` downloads them.
 
+Hugging Face: [`lihong0324/three-claw-contact-model`](https://huggingface.co/lihong0324/three-claw-contact-model)
+(currently private; same paths as below, relative to `assets/`). From the
+Three_Claw_Project root, `bash scripts/fetch_weights.sh` downloads all three
+from Hugging Face, falls back to the GitLab package below, and checks SHA256.
+
 Published package: **contact-model-assets / 1.0.0**, in the project's
 [GitLab Package Registry](http://miislab-gitlab.synology.me:32769/itri/three_finger_grasp/-/packages).
 All three uploaded files were downloaded again and their SHA256 hashes verified.
