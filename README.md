@@ -38,13 +38,19 @@
 連同 SAM-6D 的子專案 `FR3_pipeline/` 一起下載：
 
 ```bash
-git clone --recursive http://miislab-gitlab.synology.me:32769/itri/three_claw_project.git
-cd three_claw_project
+git clone --recursive https://github.com/lihong0324/Three_Claw_Project.git
+cd Three_Claw_Project
 ```
 
+兩個 repo 都在 GitHub 上公開，不用帳號。
 已經 clone 過、但沒有加 `--recursive` 的話，在專案資料夾裡補跑 `git submodule update --init`。
-兩個 repo 都在[實驗室 GitLab](http://miislab-gitlab.synology.me:32769)，是私人的，要先有 `itri/three_claw_project` 和 `itri/fr3_pipeline` 的存取權。
-要在實驗室網路或 VPN 裡；git 問密碼時，填有 `read_repository` 權限的 token。
+
+實驗室成員也可以從[實驗室 GitLab](http://miislab-gitlab.synology.me:32769) clone（`itri/three_claw_project`，私人的，要在實驗室網路或 VPN 裡），`FR3_pipeline/` 一樣會從 GitHub 下載。
+以前 `FR3_pipeline/` 是從實驗室 GitLab 下載的，舊的 clone 拉了新版之後，要跑一次下面的指令，改成從 GitHub 下載：
+
+```bash
+git submodule sync && git submodule update --init
+```
 
 需要：Linux、NVIDIA 顯卡（實測 RTX 3060 12 GB，驅動 580）。
 
@@ -189,7 +195,7 @@ python scan2cad/scripts/fetch_assets.py
 
 **6. SAM-6D（只有流程一需要）**
 
-SAM-6D 的程式在另一個專案 [FR3_pipeline](http://miislab-gitlab.synology.me:32769/itri/fr3_pipeline)（同一個團隊開發，原始 repo 在 GitHub 的 `Alice921029/FR3_pipeline`）。
+SAM-6D 的程式在另一個專案 [FR3_pipeline](https://github.com/Alice921029/FR3_pipeline)（同一個團隊開發）。
 它是本專案的 git submodule，`git clone --recursive` 已經把它放在 `FR3_pipeline/`，版本也固定好了。安裝：
 
 ```bash
