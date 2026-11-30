@@ -67,16 +67,27 @@ conda 環境的名稱和位置照上表（`~/miniconda3/envs/<名稱>`）最省�
 
 **2. 模型權重**
 
-GitHub 版沒有附權重，要自己放到下面這些位置：
+repo 裡沒有附權重，要自己放到下面這些位置：
 
 | 檔案 | 用途 | 去哪裡拿 |
 |---|---|---|
 | `scan2cad/weights/sam3.pt` | 偵測物體 | Hugging Face 的 SAM 3（要先申請存取權） |
-| `three_finger_touch_point/assets/checkpoints/contact_prior_k3.pkl` | 接觸點生成 | 實驗室 GitLab，下載連結和 SHA256 見 [`ASSET_MANIFEST.md`](three_finger_touch_point/ASSET_MANIFEST.md) |
+| `three_finger_touch_point/assets/checkpoints/contact_prior_k3.pkl` | 接觸點生成 | 實驗室 GitLab，用 `scripts/fetch_weights.sh` 下載（見下面） |
 | `three_finger_touch_point/assets/checkpoints/pointnet2_ssg_wo_normals.pth` | 接觸點生成 | 同上 |
 | `three_finger_touch_point/assets/memory_banks/memory_bank_train.pt` | 接觸點生成 | 同上 |
 
-實驗室 GitLab 要有帳號才能下載。沒有帳號的話，跟專案成員拿這三個檔案，放好後用 `ASSET_MANIFEST.md` 裡的指令核對 SHA256。
+接觸點的三個權重放在實驗室 GitLab 的 Package Registry（`itri/three_finger_grasp` 專案的 `contact-model-assets 1.0.0`）。下載方法：
+
+1. 登入[實驗室 GitLab](http://miislab-gitlab.synology.me:32769)，到 User Settings → Access Tokens 建一個 token，權限勾 `read_api`。
+2. 在專案資料夾裡執行（要在實驗室網路或 VPN 裡）：
+   ```bash
+   GITLAB_TOKEN=<你的 token> bash scripts/fetch_weights.sh
+   ```
+
+腳本會把三個檔案放到正確位置並核對 SHA256，已經下載好的檔案會跳過。
+出現 403 或 404 的話，表示你的帳號沒有 `itri/three_finger_grasp` 的權限（至少要 Reporter），請專案負責人把你加進去。
+沒有 GitLab 帳號的話，跟專案成員拿這三個檔案，放好後再跑一次腳本，它會幫你核對 SHA256。
+檔案清單和 SHA256 也寫在 [`ASSET_MANIFEST.md`](three_finger_touch_point/ASSET_MANIFEST.md)。
 
 拿不到 SAM3 的話，棒球可以改用 YOLOE 偵測：準備 `scan2cad/weights/` 底下的
 `yoloe-26l-seg.pt`、`sam2.1_b.pt`、`mobileclip2_b.ts`，執行時加上
@@ -84,7 +95,7 @@ GitHub 版沒有附權重，要自己放到下面這些位置：
 
 **3. TRELLIS（只有原本流程需要）**
 
-TRELLIS 是離線執行的，不會上網下載任何東西，所以要先把程式和權重放好。`.env` 的 `TRELLIS_ROOT`（預設 `~/trellis`）底下要有：
+TRELLIS 是離線執行的，不會上網下載任何東西，所以要先把程式和權重放好。`.env` 的 `TRELLIS_ROOT`（預設 `~/trellis`，也就是家目錄底下的 `trellis/`，不在專案資料夾裡）底下要有：
 
 ```
 ~/trellis/
@@ -285,6 +296,7 @@ ROUNDS="1 2 3 4 5" compare/run_rounds.sh    # 跑 5 輪並統計 → runs/final_
 
 ```
 run_full_pipeline.sh      一行指令跑完原本流程的四步
+scripts/fetch_weights.sh  從實驗室 GitLab 下載接觸點權重
 assets/robot/             手臂和三指夾爪的模型
 scan2cad/                 原本流程第 1 步：掃描 → CAD（含模擬器程式、設定檔、權重）
 three_finger_touch_point/ 接觸點生成模型（兩個流程共用）
