@@ -61,7 +61,7 @@ cd three_claw_project
 | `three_finger_grasp`（Python 3.10） | 接觸點生成 | 先裝 CUDA 版 PyTorch 和對應的 PyTorch3D，再 `pip install -e three_finger_touch_point` 和 `pip install three_finger_touch_point/third_party/contact_gen/pointnet_lib` | torch 2.9.0+cu130、PyTorch3D 0.7.9 |
 | `trellis`（Python 3.10） | 生成 3D 模型 | 見下面第 3 步 | torch 2.4.0+cu121、xformers 0.0.27.post2、spconv-cu120 2.3.6、kaolin 0.18.0 |
 
-conda 環境的名稱和位置照上表（`~/miniconda3/envs/<名稱>`）最省事。不一樣的話，執行時用環境變數指定：
+conda 環境的名稱和位置照上表（`~/miniconda3/envs/<名稱>`）。不一樣的話，執行時用環境變數指定：
 `S_PY` = `scan2cad` 環境的 python，`P_PY` = `three_finger_grasp` 環境的 python，例如
 `S_PY=~/anaconda3/envs/scan2cad/bin/python P_PY=~/anaconda3/envs/tfg/bin/python ./run_full_pipeline.sh`。
 `trellis` 環境和 Isaac Sim 的位置寫在 `scan2cad/.env`（第 4 步）。
@@ -286,12 +286,10 @@ ROUNDS="1 2 3 4 5" compare/run_rounds.sh    # 跑 5 輪並統計 → runs/final_
 
 ## 常見問題
 
-- **`Address already in use`**：上一次的模擬器還沒關（它會佔用 port 6200、6201）。等它結束或把它關掉再跑。
 - **`... exists; choose a new --out`**：掃描要用新的輸出資料夾，換一個 `RUN=`。
 - **夾取步驟停下來，說 `grasp/rec` 已存在**：這個資料夾已經夾過一次了。把 `grasp/` 移走，再用 `--from grasp` 重跑。
 - **提醒輪廓 IoU < 0.85**：CAD 的形狀可能不準，接觸點和夾取也會跟著偏。
-- **流程一在 SAM-6D 分割時 `CUDA out of memory`**：Isaac Sim 加上 SAM-6D 幾乎用滿 12 GB 顯示記憶體。先關掉其他用 GPU 的程式再跑。
-- **流程一說 `SAM-6D 沒有通過`**：打開 `sam6d/result/report.html` 看是哪一步沒過（分割沒抓到整個物體，或位姿跟深度對不上）。
+- **流程一說 `SAM-6D 沒有通過`**：打開 `sam6d/result/report.html` 可以看是哪一步沒過（分割沒抓到整個物體，或位姿跟深度對不上）。
 
 ## 資料夾
 
