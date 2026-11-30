@@ -4,7 +4,8 @@
 # three_finger_touch_point/assets/。檔案和 SHA256 跟 three_finger_touch_point/ASSET_MANIFEST.md 相同。
 #
 # 用法（專案根目錄）：
-#   GITLAB_TOKEN=<你的 Personal Access Token> bash scripts/fetch_weights.sh
+#   read -rsp 'GitLab token: ' GITLAB_TOKEN; echo; export GITLAB_TOKEN   # 不顯示、不留在指令歷史
+#   bash scripts/fetch_weights.sh
 #
 # token 至少要有 read_api 權限，帳號在 itri/three_finger_grasp 至少要是 Reporter。
 # 已經存在、而且 SHA256 正確的檔案會跳過，可以重複執行。
@@ -37,7 +38,8 @@ fi
 
 if [[ -z "${GITLAB_TOKEN:-}" ]]; then
   echo "需要 GITLAB_TOKEN：在 GitLab 的 User Settings -> Access Tokens 建一個有 read_api 權限的 token，再執行"
-  echo "  GITLAB_TOKEN=<token> bash scripts/fetch_weights.sh"
+  echo "  read -rsp 'GitLab token: ' GITLAB_TOKEN; echo; export GITLAB_TOKEN"
+  echo "  bash scripts/fetch_weights.sh"
   exit 1
 fi
 

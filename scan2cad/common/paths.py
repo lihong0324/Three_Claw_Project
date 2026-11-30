@@ -22,6 +22,17 @@ def load_env(path: Path = REPO / ".env") -> None:
 
 load_env()
 
+# Files that ship with (or are downloaded into) this repo: used when .env leaves them unset or empty,
+# so a fresh clone works wherever it was cloned to.
+_REPO_DEFAULTS = {
+    "ROBOT_USD": REPO.parent / "assets/robot/v2_frankaFR3_3Fingers.usdz",
+    "GRIPPER_POSES": REPO / "configs/gripper_poses.json",
+    "ISAAC_ASSET_ROOTS": REPO / ".asset_cache/Assets/Isaac/6.0",  # where scripts/fetch_assets.py downloads to
+}
+for _k, _v in _REPO_DEFAULTS.items():
+    if not os.environ.get(_k):
+        os.environ[_k] = str(_v)
+
 
 def get(name: str, default: str | None = None) -> str:
     v = os.environ.get(name, default)

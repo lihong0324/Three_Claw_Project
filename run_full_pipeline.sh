@@ -10,8 +10,8 @@
 #   ./run_full_pipeline.sh                         # 全部，輸出 runs/baseball/full_pipeline.mp4
 #   RUN=runs/baseball2 ./run_full_pipeline.sh      # 換輸出資料夾（scan 階段要新的資料夾）
 #   ./run_full_pipeline.sh --from contacts         # 從某一步接著跑（scan | contacts | grasp | video）
-#   CALIB=runs/<舊的>/calib/calibration.json ./run_full_pipeline.sh   # 沿用標定（省 ~2 分鐘）
-#   DATA=test RUN=test/runs/baseball ./run_full_pipeline.sh            # 測試：objects/、contact_regions/、runs/ 全放 test/
+#   CALIB=runs/<舊的>/calib/calibration.json ./run_full_pipeline.sh   # 沿用標定（省約 1.5 分鐘）
+#   DATA=runs/try RUN=runs/try/baseball ./run_full_pipeline.sh         # objects/、contact_regions/ 也放進 runs/try，不動根目錄那份
 #   NO_VIDEO=1 ./run_full_pipeline.sh              # 不做影片（process.mp4、full_pipeline.mp4）：只要 CAD / 接觸點 / 夾取結果
 #
 # 環境（可用環境變數覆蓋）：

@@ -54,6 +54,14 @@ cd three_claw_project
 
 **1. 四個執行環境**
 
+先建好三個 conda 環境，再進到各個環境（`conda activate <名稱>`），照下表「怎麼裝」那一欄裝套件：
+
+```bash
+conda create -n scan2cad python=3.11
+conda create -n three_finger_grasp python=3.10
+conda create -n trellis python=3.10
+```
+
 | 環境 | 用來跑 | 怎麼裝 | 實測版本 |
 |---|---|---|---|
 | Isaac Sim 6.0.1 | 模擬器（掃描、夾取） | 照 NVIDIA 官方說明安裝 | 6.0.1 |
@@ -72,17 +80,27 @@ repo 裡沒有附權重，要自己放到下面這些位置：
 
 | 檔案 | 用途 | 去哪裡拿 |
 |---|---|---|
-| `scan2cad/weights/sam3.pt` | 偵測物體 | Hugging Face 的 SAM 3（要先申請存取權） |
+| `scan2cad/weights/sam3.pt` | 偵測物體 | Hugging Face 的 `facebook/sam3`（要先申請存取權，見下面） |
 | `three_finger_touch_point/assets/checkpoints/contact_prior_k3.pkl` | 接觸點生成 | 實驗室 GitLab，用 `scripts/fetch_weights.sh` 下載（見下面） |
 | `three_finger_touch_point/assets/checkpoints/pointnet2_ssg_wo_normals.pth` | 接觸點生成 | 同上 |
 | `three_finger_touch_point/assets/memory_banks/memory_bank_train.pt` | 接觸點生成 | 同上 |
 
-接觸點的三個權重放在實驗室 GitLab 的 Package Registry（`itri/three_finger_grasp` 專案的 `contact-model-assets 1.0.0`）。下載方法：
+**SAM3**：先在 Hugging Face 的 [`facebook/sam3`](https://huggingface.co/facebook/sam3) 頁面申請存取權，通過後在專案資料夾裡執行：
+
+```bash
+conda activate scan2cad
+hf auth login                                                     # 貼上 Hugging Face 的 token
+hf download facebook/sam3 sam3.pt --local-dir scan2cad/weights    # 3.4 GB
+```
+
+**接觸點**：三個權重放在實驗室 GitLab 的 Package Registry（`itri/three_finger_grasp` 專案的 `contact-model-assets 1.0.0`）。下載方法：
 
 1. 登入[實驗室 GitLab](http://miislab-gitlab.synology.me:32769)，到 User Settings → Access Tokens 建一個 token，權限勾 `read_api`。
-2. 在專案資料夾裡執行（要在實驗室網路或 VPN 裡）：
+2. 在專案資料夾裡執行（要在實驗室網路或 VPN 裡）。token 用 `read` 輸入，畫面不會顯示，也不會留在指令歷史裡：
    ```bash
-   GITLAB_TOKEN=<你的 token> bash scripts/fetch_weights.sh
+   read -rsp 'GitLab token: ' GITLAB_TOKEN; echo; export GITLAB_TOKEN
+   bash scripts/fetch_weights.sh
+   unset GITLAB_TOKEN
    ```
 
 腳本會把三個檔案放到正確位置並核對 SHA256，已經下載好的檔案會跳過。
@@ -90,9 +108,12 @@ repo 裡沒有附權重，要自己放到下面這些位置：
 沒有 GitLab 帳號的話，跟專案成員拿這三個檔案，放好後再跑一次腳本，它會幫你核對 SHA256。
 檔案清單和 SHA256 也寫在 [`ASSET_MANIFEST.md`](three_finger_touch_point/ASSET_MANIFEST.md)。
 
-拿不到 SAM3 的話，棒球可以改用 YOLOE 偵測：準備 `scan2cad/weights/` 底下的
-`yoloe-26l-seg.pt`、`sam2.1_b.pt`、`mobileclip2_b.ts`，執行時加上
-`SCAN=scan2cad/configs/scans/multi_baseball_yoloe.json`。
+拿不到 SAM3 的話，棒球可以改用 YOLOE 偵測，執行時加上 `SCAN=scan2cad/configs/scans/multi_baseball_yoloe.json`。
+它用的三個權重是 ultralytics 公開的，不用申請，用 `scan2cad` 環境下載到 `scan2cad/weights/`：
+
+```bash
+cd scan2cad/weights && python -c "from ultralytics.utils.downloads import attempt_download_asset as d; [d(n) for n in ('yoloe-26l-seg.pt', 'sam2.1_b.pt', 'mobileclip2_b.ts')]" && cd -
+```
 
 **3. TRELLIS（只有原本流程需要）**
 
@@ -136,21 +157,25 @@ cd -
 cp scan2cad/.env.example scan2cad/.env
 ```
 
-打開 `scan2cad/.env`，把下面幾項改成你電腦上的路徑（用絕對路徑或 `~/` 開頭）：
-- Isaac Sim、TRELLIS 和各個 Python 環境
-- 本專案裡的 `assets/robot/v2_frankaFR3_3Fingers.usdz`
-- 本專案裡的 `scan2cad/configs/gripper_poses.json`
+打開 `scan2cad/.env`，把前四項改成你電腦上的路徑（用絕對路徑或 `~/` 開頭）：
+- `ISAAC_PYTHON`：Isaac Sim 的 `python.sh`
+- `TRELLIS_PYTHON`、`TRELLIS_ROOT`：`trellis` 環境的 python、第 3 步的資料夾
+- `BRAIN_PYTHON`：`scan2cad` 環境的 python
+
+後面三項（手臂模型、夾爪姿勢表、場景物件）預設用專案裡的檔案，不用改，保持註解掉就好。
 
 **5. 場景物件**
 
-場景用到的香蕉、杯子等 3D 模型要從 NVIDIA 下載：
+場景用到的香蕉、杯子等 3D 模型要從 NVIDIA 下載（用 `scan2cad` 環境）：
 
 ```bash
+conda activate scan2cad
 pip install -e "scan2cad[assets]"
 python scan2cad/scripts/fetch_assets.py
 ```
 
-檔案會下載到 `scan2cad/.asset_cache/Assets/Isaac/6.0`。把這個路徑填進 `.env` 的 `ISAAC_ASSET_ROOTS`。
+檔案會下載到 `scan2cad/.asset_cache/Assets/Isaac/6.0`，程式預設就從這裡找，`.env` 不用改。
+已經有 Isaac 6.0 的素材資料夾的話，可以不下載，改在 `.env` 把 `ISAAC_ASSET_ROOTS` 指到那裡。
 
 **6. SAM-6D（只有流程一需要）**
 

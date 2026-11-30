@@ -1,10 +1,11 @@
 """Download the Isaac Sim 6.0 object assets the scene configs use (isaac://...) from NVIDIA's public asset
 server, with every USD / texture / MDL file they reference, into a local asset root.
 
-    .venv/bin/pip install -e .[assets]          # usd-core, to read USD references
-    .venv/bin/python scripts/fetch_assets.py     # -> <repo>/.asset_cache/Assets/Isaac/6.0
+    pip install -e "scan2cad[assets]"            # usd-core, to read USD references (scan2cad env)
+    python scan2cad/scripts/fetch_assets.py      # -> scan2cad/.asset_cache/Assets/Isaac/6.0
 
-Then put that folder in ISAAC_ASSET_ROOTS (.env).  Files already present are kept.
+That folder is the default ISAAC_ASSET_ROOTS (common/paths.py); set it in .env only to use another folder.
+Files already present are kept.
 """
 from __future__ import annotations
 
@@ -94,7 +95,8 @@ def main():
         fetch(PREFIX + rel, a.root, done, stats)
     out = (a.root / PREFIX).resolve()
     print(json.dumps({**stats, "assets": len(wanted), "files": len(done), "asset_root": str(out)}, indent=1))
-    print(f"\nAdd to .env:  ISAAC_ASSET_ROOTS={out}", file=sys.stderr)
+    if out != (HERE / ".asset_cache" / PREFIX).resolve():
+        print(f"\nAdd to .env:  ISAAC_ASSET_ROOTS={out}", file=sys.stderr)
 
 
 if __name__ == "__main__":
